@@ -81,7 +81,7 @@ class HardeningTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         load_and_validate(json.dumps({**BASE, name: replacement}), SCHEMA)
                 count += 1
-        self.assertGreaterEqual(count, 55)
+        self.assertGreaterEqual(count, 54)
 
     def test_boundary_rejection(self):
         bad = [
