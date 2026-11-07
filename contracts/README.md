@@ -20,6 +20,18 @@ shape, **not** a caller's authorization or downloaded artifact integrity.
 A tenant_id field is untrusted request data, not proof of identity. The
 cloud host must derive the authorized tenant from the authenticated principal,
 reject mismatches, and enforce per-tenant quotas and capability revocation.
+
+Draft v1 ingress additionally requires canonical ASCII `request_id` and
+`tenant_id` spellings: 1–128 bytes, beginning with an ASCII letter or digit
+and otherwise containing only ASCII letters, digits, underscore or hyphen.
+Do not normalize tenant identities on ingress; spaces, separators, control
+characters, bidirectional markers and confusable Unicode spellings are denied.
+This is a **proposed contract restriction**, not an authorization decision.
+WIT's `string` type cannot enforce this grammar; the host must apply the
+same policy after decoding WIT/component requests and before any lookup or
+file, socket or other tenant resource access. This proposal is a breaking
+change for consumers of unrestricted v1 IDs, so released contracts must
+retain explicit versioning and compatibility tests.
 The artifact_digest pattern is a syntax check; the host must verify the
 artifact bytes, signatures, provenance, and compatibility before scheduling.
 
