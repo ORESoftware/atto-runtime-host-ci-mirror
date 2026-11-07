@@ -11,7 +11,7 @@ model DeploymentIntent {
   @maxLength(128)
   tenant_id: string;
   backend: Backend;
-  @pattern("^sha256:[0-9a-f]{64}$")
+  @pattern("^sha256:[0-9a-f]{64}(?![\\s\\S])")
   artifact_digest: string;
   @minValue(1048576)
   @maxValue(1099511627776)
