@@ -148,3 +148,27 @@ fn canonical_identifiers_accept_boundaries_and_match_typespec() {
     assert_eq!(TSP.matches(type_spec_pattern).count(), 2,
         "TypeSpec and the JSON Schema must project the same strict ID grammar");
 }
+
+#[test]
+fn hosted_ci_binds_pr_head_tree_and_contract_files() {
+    const CI: &str = include_str!("../.github/workflows/contract-conformance.yml");
+    assert!(CI.contains("ref: "));
+    assert!(CI.matches("github.event.pull_request.head.sha || github.sha").count() >= 2);
+    assert!(CI.contains("EXPECTED_HEAD: "));
+    assert!(CI.contains("test \"$(git rev-parse HEAD)\" = \"$EXPECTED_HEAD\""));
+    assert!(CI.contains("git rev-parse 'HEAD^{tree}'"));
+    assert!(CI.contains("test ! -L \"$f\""));
+    assert!(CI.contains("git hash-object \"$f\""));
+    assert!(CI.contains("git rev-parse \"HEAD:$f\""));
+    for path in [
+        ".github/workflows/contract-conformance.yml",
+        "Cargo.toml", "Cargo.lock", "src/lib.rs", "tests/rust_contracts.rs",
+        "deployment-intent.schema.json", "deployment-intent.tsp",
+        "deployment-intent.wit", "capability-authority.wit",
+    ] {
+        assert!(CI.contains(path), "unbound contract blob: {path}");
+    }
+    assert!(CI.contains("cargo +1.88.0 test --locked --all-targets"));
+    assert!(CI.contains("tsp compile contracts/v1/deployment-intent.tsp"));
+    assert!(CI.contains("wasm-tools component wit contracts/v1"));
+}
