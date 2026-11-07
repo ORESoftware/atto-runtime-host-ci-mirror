@@ -39,12 +39,21 @@ fn rejects_invalid_digests_and_numeric_limits() {
 }
 #[test]
 fn rejects_tenant_spoofing_fields_and_type_confusion() {
-    let wrong=[json!(null),json!(true),json!(false),json!(123),json!(1.5),json!([]),json!({})];
+    let invalid_text=[json!(null),json!(true),json!(false),json!(123),json!(1.5),json!([]),json!({})];
+    let invalid_number=[json!(null),json!(true),json!(false),json!("123"),json!(1.5),json!([]),json!({}),json!(-1),json!(0)];
     let mut n=0;
-    for field in ["request_id","tenant_id","backend","artifact_digest","memory_bytes","cpu_millis","version"] {
-        for value in &wrong {
+    for field in ["request_id","tenant_id","backend","artifact_digest"] {
+        for value in &invalid_text {
             let mut v=intent();v[field]=value.clone();reject(v);n+=1;
         }
+    }
+    for field in ["memory_bytes","cpu_millis"] {
+        for value in &invalid_number {
+            let mut v=intent();v[field]=value.clone();reject(v);n+=1;
+        }
+    }
+    for value in &invalid_text {
+        let mut v=intent();v["version"]=value.clone();reject(v);n+=1;
     }
     for field in ["request_id","tenant_id"] {
         let mut v=intent();v[field]=json!("");reject(v);
