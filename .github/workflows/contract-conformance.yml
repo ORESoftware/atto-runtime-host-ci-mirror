@@ -24,7 +24,8 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           git rev-parse HEAD
           git rev-parse 'HEAD^{tree}'
-          for f in Cargo.toml Cargo.lock src/lib.rs tests/rust_contracts.rs \
+          for f in .github/workflows/contract-conformance.yml \
+              Cargo.toml Cargo.lock src/lib.rs tests/rust_contracts.rs \
               contracts/v1/deployment-intent.schema.json \
               contracts/v1/deployment-intent.tsp \
               contracts/v1/deployment-intent.wit \
