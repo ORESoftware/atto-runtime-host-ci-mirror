@@ -1,0 +1,103 @@
+use atto_cloud_contract_conformance::{decode_and_validate, typespec_fields, wit_fields, MAX_WIRE_BYTES};
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet};
+
+const SCHEMA: &str = include_str!("../contracts/v1/deployment-intent.schema.json");
+const TSP: &str = include_str!("../contracts/v1/deployment-intent.tsp");
+const WIT: &str = include_str!("../contracts/v1/deployment-intent.wit");
+const CAP: &str = include_str!("../contracts/v1/capability-authority.wit");
+
+fn schema() -> Value { serde_json::from_str(SCHEMA).unwrap() }
+fn intent() -> Value { json!({"version":1,"request_id":"req-1","tenant_id":"tenant-a",
+    "backend":"llvm","artifact_digest":format!("sha256:{}", "a".repeat(64)),
+    "memory_bytes":1048576,"cpu_millis":1000}) }
+fn check(v: &Value) -> Result<Value,String> {decode_and_validate(v.to_string().as_bytes(),&schema())}
+fn reject(v: Value) {assert!(check(&v).is_err(),"accepted invalid deployment intent: {v}");}
+
+#[test]
+fn supports_all_five_backend_contract_shapes() {
+    assert!(jsonschema::draft202012::meta::is_valid(&schema()));
+    for backend in ["java","llvm","wasm","forge","net"] {
+        let mut v=intent(); v["backend"]=json!(backend);
+        assert_eq!(check(&v).unwrap(),v);
+    }
+}
+#[test]
+fn rejects_invalid_digests_and_numeric_limits() {
+    for digest in ["sha256:".to_string(),"sha256:".to_string()+"b".repeat(63).as_str(),
+        format!("sha256:{}", "b".repeat(65)), format!("sha256:{}", "G".repeat(64)),
+        format!("sha256:{}\n", "a".repeat(64)), "http://example.test".to_string()] {
+        let mut v=intent();v["artifact_digest"]=json!(digest);reject(v);
+    }
+    for (field,value) in [
+        ("memory_bytes",json!(1048575)), ("memory_bytes",json!(1099511627777u64)),
+        ("memory_bytes",json!(-1)), ("cpu_millis",json!(0)),("cpu_millis",json!(60001)),
+        ("cpu_millis",json!(true)),("version",json!(2)),
+    ] {
+        let mut v=intent();v[field]=value;reject(v);
+    }
+}
+#[test]
+fn rejects_tenant_spoofing_fields_and_type_confusion() {
+    let wrong=[json!(null),json!(true),json!(false),json!(123),json!(1.5),json!([]),json!({})];
+    let mut n=0;
+    for field in ["request_id","tenant_id","backend","artifact_digest","memory_bytes","cpu_millis","version"] {
+        for value in &wrong {
+            let mut v=intent();v[field]=value.clone();reject(v);n+=1;
+        }
+    }
+    for field in ["request_id","tenant_id"] {
+        let mut v=intent();v[field]=json!("");reject(v);
+        let mut v=intent();v[field]=json!("x".repeat(129));reject(v);
+    }
+    for extra in ["access_token","secret","principal","credentials","impersonate"] {
+        let mut v=intent();v[extra]=json!("not-authorized");reject(v);
+    }
+    assert!(n>=49);
+}
+#[test]
+fn rejects_duplicate_keys_invalid_utf8_floats_and_oversize() {
+    let v=intent();let encoded=v.to_string();
+    for key in v.as_object().unwrap().keys() {
+        let dup=format!("{},\"{}\":{}}}",&encoded[..encoded.len()-1],key,v[key]);
+        assert!(decode_and_validate(dup.as_bytes(),&schema()).is_err());
+    }
+    for raw in [b"\xff".as_slice(),b"null",b"{}",b"[]",b"{",br#"{"a":{"x":1,"x":2}}"#,
+                br#"{"version":1.0}"#,br#"{"version":1e0}"#,br#"{"foo":NaN}"#,
+                br#"{"tenant_id":"\ud800"}"#,br#"{"a":1}{"b":2}"#] {
+        assert!(decode_and_validate(raw,&schema()).is_err(),"{raw:?}");
+    }
+    assert!(decode_and_validate(&vec![b' ';MAX_WIRE_BYTES+1],&schema()).is_err());
+}
+#[test]
+fn enforce_field_type_projection_and_detect_mutations() {
+    let expected: BTreeMap<String,String>=[
+        ("version","u32"),("request-id","string"),("tenant-id","string"),
+        ("backend","backend"),("artifact-digest","string"),("memory-bytes","u64"),("cpu-millis","u32")
+    ].into_iter().map(|(k,v)|(k.into(),v.into())).collect();
+    assert_eq!(wit_fields(WIT,"deployment-intent"),expected);
+    assert_ne!(wit_fields(&WIT.replace("memory-bytes: u64","memory-bytes: u32"),"deployment-intent"),expected);
+    let json_fields: BTreeSet<_>=schema()["properties"].as_object().unwrap().keys().cloned().collect();
+    assert_eq!(json_fields, expected.keys().map(|x|x.replace('-','_')).collect());
+    let types=typespec_fields(TSP);
+    for (name,typ) in [("version","1"),("request_id","string"),("tenant_id","string"),
+                       ("backend","Backend"),("artifact_digest","string"),
+                       ("memory_bytes","uint64"),("cpu_millis","uint32")] {
+        assert_eq!(types[name],BTreeSet::from([typ.to_string()]));
+    }
+    assert_ne!(typespec_fields(&TSP.replace("cpu_millis: uint32;","cpu_millis: string;")),types);
+}
+#[test]
+fn capability_wit_is_opaque_with_borrow_and_consuming_revoke() {
+    for required in ["resource deployment-capability;",
+        "authorize: func(capability: borrow<deployment-capability>",
+        "revoke: func(capability: own<deployment-capability>",
+        "denied","expired","revoked","wrong-tenant"] {
+        assert!(CAP.contains(required),"missing capability contract {required}");
+    }
+    assert!(!CAP.contains("constructor("));
+    assert!(!CAP.contains("access_token"));
+    assert!(TSP.contains("@minValue(1048576)"));
+    assert!(TSP.contains("@maxValue(1099511627776)"));
+    assert!(TSP.contains("@maxValue(60000)"));
+}
