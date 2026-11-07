@@ -78,7 +78,7 @@ fn enforce_field_type_projection_and_detect_mutations() {
     assert_eq!(wit_fields(WIT,"deployment-intent"),expected);
     assert_ne!(wit_fields(&WIT.replace("memory-bytes: u64","memory-bytes: u32"),"deployment-intent"),expected);
     let json_fields: BTreeSet<_>=schema()["properties"].as_object().unwrap().keys().cloned().collect();
-    assert_eq!(json_fields, expected.keys().map(|x|x.replace('-','_')).collect());
+    assert_eq!(json_fields, expected.keys().map(|x|x.replace('-',"_")).collect());
     let types=typespec_fields(TSP);
     for (name,typ) in [("version","1"),("request_id","string"),("tenant_id","string"),
                        ("backend","Backend"),("artifact_digest","string"),
