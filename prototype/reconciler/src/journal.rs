@@ -219,8 +219,8 @@ mod tests {
         live.execute(submit("r1", 0, 'a'), |record| {
             records.push(record.clone()); Ok::<_, ()>(())
         }).unwrap();
-        assert_eq!(live.execute(submit("r1", 0, 'a'), |_record| {
-            panic!("replayed request must not append again"); #[allow(unreachable_code)] Ok::<_, ()>(())
+        assert_eq!(live.execute(submit("r1", 0, 'a'), |_record| -> Result<(), ()> {
+            panic!("replayed request must not append again")
         }), Ok(Outcome::Accepted(1)));
         assert_eq!(live.sequence(), 1);
         assert_eq!(records.len(), 1);
