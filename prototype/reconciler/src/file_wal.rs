@@ -243,4 +243,70 @@ mod tests {
         assert!(decode(altered.as_bytes()).is_err());
         assert!(decode(b"atto.reconciler.wal.v1\n1\nunsupported\nA\nB\n0\n").is_err());
     }
+    #[test] fn restarted_reconciler_rejects_stale_worker_and_duplicate_retry() {
+        let tmp = Temp::new();
+        let (mut wal, mut live) = FileWal::open(&tmp.0, 0).unwrap();
+        live.execute(submit("request1"), |r| wal.append(r)).unwrap();
+        drop(live); drop(wal);
+        let (mut wal, mut recovered) = FileWal::open(&tmp.0, 1).unwrap();
+        assert!(recovered.execute(submit("request1"), |_r| {
+            panic!("idempotent replay must never write another WAL event");
+            #[allow(unreachable_code)] Ok::<_, std::io::Error>(())
+        }).is_ok());
+        assert_eq!(wal.tail(), 1);
+        let stale = Event::Ready { tenant: "tenant1".into(),
+            deployment_id: "app".into(), revision: 0 };
+        assert!(recovered.execute(stale, |r| wal.append(r)).is_err());
+        assert_eq!(wal.tail(), 1);
+        let new = Event::Submit { authenticated_tenant: "tenant1".into(),
+            intent: Intent { tenant_id: "tenant1".into(), deployment_id: "app".into(),
+                request_id: "request2".into(), expected_revision: 1,
+                desired: Desired::Run { artifact: format!("sha256:{}", "b".repeat(64)) } } };
+        recovered.execute(new, |r| wal.append(r)).unwrap();
+        assert_eq!(wal.tail(), 2);
+        assert_eq!(FileWal::open(&tmp.0, 2).unwrap().1.sequence(), 2);
+    }
+    #[test] fn disk_restart_resumes_rollback_and_persists_stop() {
+        use crate::{Action, Phase};
+        let tmp = Temp::new();
+        let (mut wal, mut live) = FileWal::open(&tmp.0, 0).unwrap();
+        let tenant = "tenant1".to_owned();
+        let deployment_id = "app".to_owned();
+        live.execute(submit("request1"), |r| wal.append(r)).unwrap();
+        live.execute(Event::Dispatched { tenant: tenant.clone(),
+            deployment_id: deployment_id.clone(), revision: 1 },
+            |r| wal.append(r)).unwrap();
+        live.execute(Event::Ready { tenant: tenant.clone(),
+            deployment_id: deployment_id.clone(), revision: 1 },
+            |r| wal.append(r)).unwrap();
+        live.execute(Event::Submit { authenticated_tenant: tenant.clone(),
+            intent: Intent { tenant_id: tenant.clone(), deployment_id: deployment_id.clone(),
+                request_id: "request2".into(), expected_revision: 1,
+                desired: Desired::Run { artifact: format!("sha256:{}", "b".repeat(64)) } } },
+            |r| wal.append(r)).unwrap();
+        live.execute(Event::Dispatched { tenant: tenant.clone(),
+            deployment_id: deployment_id.clone(), revision: 2 },
+            |r| wal.append(r)).unwrap();
+        live.execute(Event::Failed { tenant: tenant.clone(),
+            deployment_id: deployment_id.clone(), revision: 2 },
+            |r| wal.append(r)).unwrap();
+        drop(live); drop(wal);
+        let (mut wal, mut recovered) = FileWal::open(&tmp.0, 6).unwrap();
+        assert!(matches!(recovered.state().plan("tenant1", "app"),
+            Action::Restore { revision: 2, .. }));
+        recovered.execute(Event::Restored { tenant: tenant.clone(),
+            deployment_id: deployment_id.clone(), revision: 2 },
+            |r| wal.append(r)).unwrap();
+        recovered.execute(Event::Submit { authenticated_tenant: tenant.clone(),
+            intent: Intent { tenant_id: tenant.clone(), deployment_id: deployment_id.clone(),
+                request_id: "request3".into(), expected_revision: 2,
+                desired: Desired::Stop } }, |r| wal.append(r)).unwrap();
+        recovered.execute(Event::Stopped { tenant, deployment_id, revision: 3 },
+            |r| wal.append(r)).unwrap();
+        drop(recovered); drop(wal);
+        let (_, stopped) = FileWal::open(&tmp.0, 9).unwrap();
+        assert_eq!(stopped.deployment("tenant1", "app").unwrap().phase, Phase::Stopped);
+        assert!(stopped.deployment("tenant1", "app").unwrap().artifact.is_none());
+    }
+
 }
