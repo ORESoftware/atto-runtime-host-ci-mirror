@@ -36,6 +36,18 @@ mirroring positive/negative Rust tests. Any future grammar change should be a
 versioned and coordinated migration, not a silent inter-service behavior
 change.
 
+## Deployment request IDs — same syntax, distinct authority
+
+The deployment intent v1 `request_id` field has the same ASCII 1–128-byte
+regular-expression syntax as `tenant_id`, but belongs to an independent
+idempotency namespace. Build admission, reconciler, alpha deployment and
+metering adapters must preserve the exact original request bytes. A billing
+event key may use this deployment request ID only when its tenant-scoped
+idempotency semantics, period, usage and tariff binding are consistent;
+neither the request nor tenant string is an authorization credential.
+Different case spellings remain different event identities. Service-local
+actor or package IDs retain their own stricter grammars.
+
 ## Evidence boundary
 
 After updating a service, rerun actual `cargo test` at its new exact PR head
