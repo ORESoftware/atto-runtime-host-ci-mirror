@@ -110,7 +110,7 @@ fn typespec_and_wit_types_match_frozen_wire_projection() {
     let wit_expected: BTreeMap<String,String> = [
         ("version","u32"),("request-id","string"),("tenant-id","string"),
         ("backend","backend"),("artifact-digest","string"),
-        ("memory-bytes","u64"),("cpu-millis","u32")].into()
+        ("memory-bytes","u64"),("cpu-millis","u32")].into_iter()
         .map(|(k,v)|(k.to_owned(),v.to_owned())).collect();
     assert_eq!(wit_fields(WIT,"deployment-intent"),wit_expected);
 }
