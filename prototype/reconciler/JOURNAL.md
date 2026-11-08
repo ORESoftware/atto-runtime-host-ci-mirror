@@ -54,3 +54,31 @@ admission, tenant mismatch, stale worker observations, and forged/gapped logs.
 These are **host-reference tests**. They are not proof of isolated tenant
 execution, production durability, authorization, signed provenance, or an
 AttoLang compiler-generated guest.
+
+## Local filesystem WAL proof-of-concept
+
+The new `src/file_wal.rs` provides `FileWal::open(directory, expected_tail)`
+and `FileWal::append(record)`. On Linux, one new, exclusive-create record
+file is written for each state-changing event. It fsyncs the file and
+directory before the append callback returns; restart opens, validates and
+replays exactly the anchored contiguous sequence. No-op/idempotent retries
+create no record. Failed writes poison the current writer, and incomplete,
+symlinked, unexpected, duplicate or missing entries are rejected.
+
+The tests reopen actual disk files, validate that committed healthy state
+survives process destruction, resume a rollback then stop, and reject stale
+worker reports, corrupt bytes, missing records, symlinks and competing
+stale-writer attempts. They run **host-local** on a runner filesystem.
+
+**Security caveats:** this is not a production journal. It requires a trusted
+exclusive directory and single serialized writer; opening the same path from
+two processes is not a supported fencing protocol. There is no cryptographic
+MAC/signature, identity binding, independent monotonic tail anchor, or
+recovery from a partially written record. The caller must provide
+`expected_tail` from a separately authenticated, rollback-resistant source.
+Using the directory's own file count would silently permit truncation.
+A validly re-encoded malicious record could evade the format checks.
+Filesystem fsync and power-loss persistence characteristics vary by storage
+implementation; tests are not a simulated power-failure certification.
+
+No production database, cloud deployment or artifact registry is connected.
