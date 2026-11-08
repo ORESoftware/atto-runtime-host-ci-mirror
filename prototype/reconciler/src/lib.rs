@@ -3,6 +3,8 @@
 //! signature verifier, artifact registry, sandbox, or deployment occurs here.
 use std::collections::BTreeMap;
 
+pub mod journal;
+
 pub const MAX_DEPLOYMENTS: usize = 128;
 pub const MAX_REQUESTS: usize = 4096;
 
@@ -75,7 +77,7 @@ impl Intent {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default, Eq, PartialEq)]
 pub struct Reconciler {
     deployments: BTreeMap<(String, String), Deployment>,
     requests: BTreeMap<(String, String), (Intent, u64)>,
