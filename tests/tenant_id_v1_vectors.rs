@@ -21,18 +21,22 @@ fn v1_vectors_are_bounded_and_match_deployment_intent() {
     assert_eq!(vectors["grammar"],schema["properties"]["tenant_id"]["pattern"]);
     assert_eq!(schema["properties"]["tenant_id"]["pattern"],
         schema["properties"]["request_id"]["pattern"]);
-    for id in vectors["accepted"].as_array().unwrap() {
-        let name=id.as_str().unwrap();
-        assert!((1..=128).contains(&name.len())&&name.is_ascii());
-        let mut input=sample();input["tenant_id"]=json!(name);
-        assert!(decode_and_validate(input.to_string().as_bytes(),&schema).is_ok(),
-            "rejected approved tenant ID: {name:?}");
-    }
-    for id in vectors["rejected"].as_array().unwrap() {
-        let name=id.as_str().unwrap();
-        let mut input=sample();input["tenant_id"]=json!(name);
-        assert!(decode_and_validate(input.to_string().as_bytes(),&schema).is_err(),
-            "accepted invalid tenant ID: {name:?}");
+    // The deployment request_id currently uses this *same syntax* but
+    // remains a separate semantic namespace from tenant_id.
+    for field in ["tenant_id","request_id"] {
+        for id in vectors["accepted"].as_array().unwrap() {
+            let name=id.as_str().unwrap();
+            assert!((1..=128).contains(&name.len())&&name.is_ascii());
+            let mut input=sample();input[field]=json!(name);
+            assert!(decode_and_validate(input.to_string().as_bytes(),&schema).is_ok(),
+                "rejected approved {field}: {name:?}");
+        }
+        for id in vectors["rejected"].as_array().unwrap() {
+            let name=id.as_str().unwrap();
+            let mut input=sample();input[field]=json!(name);
+            assert!(decode_and_validate(input.to_string().as_bytes(),&schema).is_err(),
+                "accepted invalid {field}: {name:?}");
+        }
     }
 }
 #[test]
