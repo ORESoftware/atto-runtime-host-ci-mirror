@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 pub mod journal;
+pub mod file_wal;
 
 pub const MAX_DEPLOYMENTS: usize = 128;
 pub const MAX_REQUESTS: usize = 4096;
