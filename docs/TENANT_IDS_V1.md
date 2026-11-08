@@ -7,7 +7,7 @@ This is an interoperability contract shared by `atto-cloud-control-plane.rs`,
 `contracts/v1/deployment-intent.schema.json` and TypeSpec on the chained
 control-plane contract PRs #1 and #2.
 
-**Accepted syntax:** `^[A-Za-z0-9][A-Za-z0-9_-]{0,127}(?![\\s\\S])`
+**Accepted syntax:** `^[A-Za-z0-9][A-Za-z0-9_-]{0,127}(?![\s\S])`
 (1–128 **ASCII bytes**). First character must be ASCII alphanumeric;
 subsequent characters may be ASCII alphanumeric, underscore or hyphen.
 Uppercase/lowercase and underscores are legal. The absolute-end assertion
