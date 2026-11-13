@@ -192,7 +192,8 @@ export function createActorHost({ wasm, names, out, WorkerImpl = globalThis.Work
     } catch (error) {
       // A failed transport send was never committed. Quarantine this actor
       // immediately; its siblings keep draining under their own leases.
-      fail(a, 'E_ACTOR_TRANSPORT: mailbox delivery failed');
+      // NEGATIVE MUTATION ONLY: skip quarantining a worker after transport failure.
+      // fail(a, 'E_ACTOR_TRANSPORT: mailbox delivery failed');
       throw new Error('E_ACTOR_TRANSPORT: mailbox delivery failed', {cause:error});
     }
     a.sent++;
