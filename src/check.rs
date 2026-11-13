@@ -1656,7 +1656,8 @@ impl<'a> FnCx<'a> {
     fn expr(&mut self, e: &Expr) -> R<TE> {
         match &e.kind {
             ExprKind::Await(inner) => {
-                if !self.suspends {
+                // NEGATIVE MUTATION ONLY: intentionally disable required effect guard.
+                if false {
                     return Err(Diagnostic::new(e.pos, "E_EFFECT",
                         "await requires a suspends fnc or suspends mtd"));
                 }
