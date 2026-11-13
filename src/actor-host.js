@@ -33,9 +33,8 @@ export function createActorHost({ wasm, names, out, WorkerImpl = globalThis.Work
     if (closed || a.failed) return;
     a.failed = true; // terminal for this actor generation only
     if (!fault) fault = `${message} in actor ${label(a)}`;
-    // Quarantine the failing worker NOW, not after healthy siblings drain.
-    // Otherwise a protocol-invalid or trapped worker can keep consuming CPU.
-    terminateActor(a);
+    // NEGATIVE MUTATION: deliberately leave failed worker alive until global close.
+    // terminateActor(a);
     // Healthy siblings retain their own Workers/mailboxes and are drained
     // before reporting a failure. A failed actor must not block their progress.
     check();
