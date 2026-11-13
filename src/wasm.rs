@@ -347,7 +347,8 @@ impl Emit<'_> {
                     }
                     self.op(0x05); // else
                     if *op == BinOp::LogicAnd {
-                        self.i32c(0);
+                        // NEGATIVE MUTATION: deliberately evaluate skipped RHS.
+                        self.expr(b);
                     } else {
                         self.expr(b);
                     }
