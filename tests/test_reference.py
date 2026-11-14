@@ -15,3 +15,13 @@ class DeploymentGenerationTests(unittest.TestCase):
         self.assertFalse(can_advance_deployment("tenant-a", "tenant-a", True, 1, 2))
         self.assertFalse(can_advance_deployment("../bad", "../bad", 1, 1, 2))
         self.assertFalse(can_advance_deployment("tenant-a", "tenant-a", MAX_GENERATION, MAX_GENERATION, MAX_GENERATION + 1))
+
+class CanonicalTenantV1Tests(unittest.TestCase):
+    def test_native_v1_tenant_namespace_and_length(self):
+        for tenant in ("Tenant_42", "A", "0", "T" + "x" * 127):
+            with self.subTest(tenant=tenant):
+                self.assertTrue(can_advance_deployment(tenant, tenant, 1, 1, 2))
+        self.assertFalse(can_advance_deployment("Tenant_42", "tenant_42", 1, 1, 2))
+        for tenant in ("", "../tenant", "X" * 129, "é"):
+            self.assertFalse(can_advance_deployment(tenant, tenant, 1, 1, 2))
+
