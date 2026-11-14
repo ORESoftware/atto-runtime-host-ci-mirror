@@ -5,7 +5,7 @@ This is a portable test oracle, not the production control-plane reconciler.
 import re
 
 MAX_GENERATION = (1 << 63) - 1
-_TENANT = re.compile(r"[a-z][a-z0-9-]{0,62}\Z")
+_TENANT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\Z")
 
 
 def _valid_generation(value):
