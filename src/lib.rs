@@ -3,6 +3,7 @@
 //! protections and zero-GC execution are not supplied by this crate.
 #![forbid(unsafe_code)]
 pub mod authenticated_state;
+pub mod durable_mailbox;
 pub mod supervisor_epoch;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64,Ordering};

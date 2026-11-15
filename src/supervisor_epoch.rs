@@ -32,7 +32,7 @@ impl From<std::io::Error> for EpochError {
 }
 
 #[cfg(unix)]
-fn root_secure(root:&Path)->Result<(),EpochError>{
+pub(crate) fn root_secure(root:&Path)->Result<(),EpochError>{
     use std::os::unix::fs::PermissionsExt;
     let m=fs::symlink_metadata(root).map_err(|_|EpochError::UnsafeRoot)?;
     if !m.file_type().is_dir() || m.permissions().mode() & 0o077!=0 {
@@ -41,13 +41,13 @@ fn root_secure(root:&Path)->Result<(),EpochError>{
     Ok(())
 }
 #[cfg(not(unix))]
-fn root_secure(_root:&Path)->Result<(),EpochError>{
+pub(crate) fn root_secure(_root:&Path)->Result<(),EpochError>{
     // A directory being present does not establish trusted Windows ACLs.
     // Fail closed until a dedicated ACL/canonical-handle implementation is
     // verified; never silently offer weaker tenant fencing on Windows.
     Err(EpochError::UnsafeRoot)
 }
-fn safe_regular_file(path:&Path)->Result<(),EpochError>{
+pub(crate) fn safe_regular_file(path:&Path)->Result<(),EpochError>{
     let metadata=fs::symlink_metadata(path).map_err(|_|EpochError::MissingAnchor)?;
     if !metadata.file_type().is_file() {return Err(EpochError::UnsafeRoot);}
     #[cfg(unix)]{
@@ -63,7 +63,7 @@ fn valid_tenant(s:&str)->bool {
     (1..=128).contains(&b.len()) && b[0].is_ascii_alphanumeric()
        && b.iter().all(|x| x.is_ascii_alphanumeric()||*x==b'_'||*x==b'-')
 }
-fn create_private(path:&Path,content:&[u8])->Result<(),EpochError>{
+pub(crate) fn create_private(path:&Path,content:&[u8])->Result<(),EpochError>{
     let mut opts=OpenOptions::new();
     opts.write(true).create_new(true);
     #[cfg(unix)]{
@@ -81,7 +81,7 @@ fn create_private(path:&Path,content:&[u8])->Result<(),EpochError>{
     safe_regular_file(path)?;
     Ok(())
 }
-fn check_open_identity(path:&Path,file:&File)->Result<(),EpochError>{
+pub(crate) fn check_open_identity(path:&Path,file:&File)->Result<(),EpochError>{
     safe_regular_file(path)?;
     #[cfg(unix)] {
         use std::os::unix::fs::MetadataExt;
@@ -92,7 +92,7 @@ fn check_open_identity(path:&Path,file:&File)->Result<(),EpochError>{
     }
     Ok(())
 }
-fn checked_read(path:&Path)->Result<File,EpochError>{
+pub(crate) fn checked_read(path:&Path)->Result<File,EpochError>{
     let mut opts=OpenOptions::new();
     opts.read(true);
     #[cfg(unix)]{
@@ -103,7 +103,7 @@ fn checked_read(path:&Path)->Result<File,EpochError>{
     check_open_identity(path,&file)?;
     Ok(file)
 }
-fn checked_append(path:&Path)->Result<File,EpochError>{
+pub(crate) fn checked_append(path:&Path)->Result<File,EpochError>{
     let mut opts=OpenOptions::new();
     opts.append(true);
     #[cfg(unix)]{
@@ -114,7 +114,7 @@ fn checked_append(path:&Path)->Result<File,EpochError>{
     check_open_identity(path,&file)?;
     Ok(file)
 }
-fn open_lock(path:&Path)->Result<File,EpochError>{
+pub(crate) fn open_lock(path:&Path)->Result<File,EpochError>{
     // symlink_metadata sees dangling symlinks too; Path::exists does not.
     match fs::symlink_metadata(path) {
         Ok(_)=>safe_regular_file(path)?,
@@ -361,6 +361,16 @@ impl FencedTenantBudget {
         Ok(budget)
     }
     pub fn supervisor_epoch(&self)->u64 {self.lease.epoch()}
+    /// Internal handoff to the mailbox only after the signed-supervisor
+    /// actor handle has been admitted in THIS budget and protected root.
+    pub(crate) fn mailbox_lease(&self, root:&Path,
+        tenant:&str,actor:&ActorHandle)->Result<SupervisorLease,EpochError>{
+        self.require_signed_supervised()?;
+        self.validate_active_actor(actor)?;
+        if self.authority.root != root || self.inner.tenant != tenant ||
+           actor.tenant != tenant { return Err(EpochError::InvalidPermit); }
+        Ok(self.lease.clone())
+    }
     pub fn start(&mut self,actor:&str)->Result<ActorHandle,EpochError>{
         if self.permit_trust.is_some(){return Err(EpochError::SupervisorRequired);}
         self.authority.with_current(&self.lease,||self.inner.start(actor))?
