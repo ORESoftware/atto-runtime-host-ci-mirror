@@ -1,0 +1,24 @@
+name: Proposed AttoLang deployment-intent projection
+on:
+  pull_request:
+    paths:
+      - 'contracts/v1/**'
+      - 'tests/atto_projection.test.mjs'
+      - '.github/workflows/atto-intent-projection.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static-parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify checkout head
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - run: node --test tests/atto_projection.test.mjs
