@@ -11,9 +11,9 @@ function conforms(code) {
     const p = schema.properties;
     return gate(code,'valid_v1_version').includes('version == ' + p.version.const)
       && gate(code,'valid_v1_memory_bytes').includes(
-        'memory_bytes >= ' + p.memory_bytes.minimum + ' && memory_bytes <= ' + p.memory_bytes.maximum)
+        'And(memory_bytes >= ' + p.memory_bytes.minimum + ', memory_bytes <= ' + p.memory_bytes.maximum + '))
       && gate(code,'valid_v1_cpu_millis').includes(
-        'cpu_millis >= ' + p.cpu_millis.minimum + ' && cpu_millis <= ' + p.cpu_millis.maximum);
+        'And(cpu_millis >= ' + p.cpu_millis.minimum + ', cpu_millis <= ' + p.cpu_millis.maximum + '));
 }
 test('AttoLang numeric projections match canonical v1 JSON Schema', () => {
     assert.equal(conforms(source), true);
@@ -32,4 +32,5 @@ test('mutations fail, including bumped schema version and widened resource bound
 });
 test('numeric projection has no tenant authorization or runtime effects', () => {
     assert.doesNotMatch(source, /\b(?:spawn|send|deploy|authorize|place_order)\s*\(/i);
+    assert.doesNotMatch(source, /&&/);
 });
