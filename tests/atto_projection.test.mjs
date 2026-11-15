@@ -9,11 +9,11 @@ function gate(code, name) {
 }
 function conforms(code) {
     const p = schema.properties;
-    return gate(code,'valid_v1_version').includes('version == ' + p.version.const)
-      && gate(code,'valid_v1_memory_bytes').includes(
-        'And(memory_bytes >= ' + p.memory_bytes.minimum + ', memory_bytes <= ' + p.memory_bytes.maximum + '))
-      && gate(code,'valid_v1_cpu_millis').includes(
-        'And(cpu_millis >= ' + p.cpu_millis.minimum + ', cpu_millis <= ' + p.cpu_millis.maximum + '));
+    return gate(code, 'valid_v1_version').includes(`version == ${p.version.const}`)
+      && gate(code, 'valid_v1_memory_bytes').includes(
+        `And(memory_bytes >= ${p.memory_bytes.minimum}, memory_bytes <= ${p.memory_bytes.maximum})`)
+      && gate(code, 'valid_v1_cpu_millis').includes(
+        `And(cpu_millis >= ${p.cpu_millis.minimum}, cpu_millis <= ${p.cpu_millis.maximum})`);
 }
 test('AttoLang numeric projections match canonical v1 JSON Schema', () => {
     assert.equal(conforms(source), true);
