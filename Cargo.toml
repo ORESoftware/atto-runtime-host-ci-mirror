@@ -9,7 +9,11 @@ rust-version = "1.80"
 path = "src/lib.rs"
 
 [dependencies]
+# Exact-source private snapshot of canonical guard admission/physical scopes.
+# See docs/AUTHENTICATED_STATE_GUARDS_M2.md for SHA binding and limits.
+atto-borrow-checker = { path = "vendor/atto-borrow-checker" }
 # Cross-process advisory OS lock for the fsynced local-epoch reference.
 fs2 = "=0.4.3"
 # Unix O_NOFOLLOW/O_CLOEXEC used only through safe OpenOptions APIs.
 libc = "0.2"
+ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std"] }

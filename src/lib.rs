@@ -2,6 +2,7 @@
 //! Logical admission ONLY: actual per-actor native arenas, allocation, memory
 //! protections and zero-GC execution are not supplied by this crate.
 #![forbid(unsafe_code)]
+pub mod authenticated_state;
 pub mod supervisor_epoch;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64,Ordering};
@@ -57,6 +58,17 @@ fn canonical_tenant_id(s: &str) -> bool {
       && b.iter().all(|x|x.is_ascii_alphanumeric() || *x==b'_' || *x==b'-')
 }
 impl TenantBudget {
+    fn start_at_generation(&mut self,name:&str,generation:u64)->Result<ActorHandle,Denial>{
+        if !valid_name(name){return Err(Denial::InvalidActor);}
+        if self.live.contains_key(name){return Err(Denial::AlreadyActive);}
+        if self.live.len()>=self.max_actors{return Err(Denial::TooManyActors);}
+        if generation==0 || self.last_generation.get(name).copied().unwrap_or(0)>=generation {
+            return Err(Denial::StaleHandle);
+        }
+        self.live.insert(name.into(),ActorSlot{generation,bump_bytes:0});
+        self.last_generation.insert(name.into(),generation);
+        Ok(ActorHandle{tenant:self.tenant.clone(),actor:name.into(),generation,instance:self.instance})
+    }
     pub fn new(tenant:&str,max_total:u64,max_actor:u64,max_actors:usize)->Result<Self,Denial>{
         if !canonical_tenant_id(tenant)||max_actor==0||max_actor>MAX_ACTOR_HEAP_BYTES||
             max_total==0||max_total<max_actor||max_actors==0||max_actors>4096 {
@@ -77,14 +89,20 @@ impl TenantBudget {
             live:BTreeMap::new(),last_generation:BTreeMap::new()})
     }
     pub fn start(&mut self,name:&str)->Result<ActorHandle,Denial>{
-        if !valid_name(name){return Err(Denial::InvalidActor);}
-        if self.live.contains_key(name){return Err(Denial::AlreadyActive);}
-        if self.live.len()>=self.max_actors{return Err(Denial::TooManyActors);}
         let generation=self.last_generation.get(name).copied().unwrap_or(0)
             .checked_add(1).ok_or(Denial::ArithmeticOverflow)?;
-        self.live.insert(name.into(),ActorSlot{generation,bump_bytes:0});
-        self.last_generation.insert(name.into(),generation);
-        Ok(ActorHandle{tenant:self.tenant.clone(),actor:name.into(),generation,instance:self.instance})
+        self.start_at_generation(name,generation)
+    }
+    /// An opaque, runtime-issued actor handle is live only in this exact
+    /// tenant-budget instance and actor generation. This does not authenticate
+    /// the caller or grant access to another actor's state.
+    pub fn validate_active_actor(&self,actor:&ActorHandle)->Result<(),Denial>{
+        if actor.tenant!=self.tenant || actor.instance!=self.instance {
+            return Err(Denial::StaleHandle);
+        }
+        let slot=self.live.get(&actor.actor).ok_or(Denial::StaleHandle)?;
+        if slot.generation!=actor.generation{return Err(Denial::StaleHandle);}
+        Ok(())
     }
     pub fn allocate(&mut self,actor:&ActorHandle,bytes:u64)->Result<Ref32,Denial>{
         if actor.tenant!=self.tenant||actor.instance!=self.instance{return Err(Denial::StaleHandle);}

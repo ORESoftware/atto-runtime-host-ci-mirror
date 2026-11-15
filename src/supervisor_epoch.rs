@@ -12,11 +12,12 @@
 //! A true multi-machine cluster needs independently anchored monotonic epochs
 //! and remote fencing at every stateful downstream consumer.
 use crate::{ActorHandle, Denial, Ref32, TenantBudget};
+use ed25519_dalek::{Signature,VerifyingKey};
 use fs2::FileExt;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, TryLockError};
 
 const MAX_JOURNAL_BYTES: u64 = 1024 * 1024;
 const MAGIC: &[u8] = b"ATTO-SUPERVISOR-EPOCH-v1\n";
@@ -24,6 +25,7 @@ const MAGIC: &[u8] = b"ATTO-SUPERVISOR-EPOCH-v1\n";
 pub enum EpochError {
     BadTenant, UnsafeRoot, CorruptJournal, MissingAnchor,
     Capacity, ConcurrentChange, StaleEpoch, Io, Budget(Denial),
+    SupervisorRequired, InvalidPermit, StaleGeneration, NotYetValid, Expired, Busy,
 }
 impl From<std::io::Error> for EpochError {
     fn from(_:std::io::Error)->Self{Self::Io}
@@ -180,6 +182,23 @@ impl LocalEpochAuthority {
         else{FileExt::lock_shared(&self.lock)?;}
         Ok(Locked{file:&self.lock,_local:local})
     }
+    /// Nonblocking read-side epoch admission for runtime carrier dispatch.
+    /// The control plane retains the blocking/exclusive APIs for claims.
+    fn try_lock_shared(&self)->Result<Locked<'_>,EpochError>{
+        let local=self.local.try_lock().map_err(|e|match e{
+            TryLockError::WouldBlock=>EpochError::Busy,
+            TryLockError::Poisoned(_)=>EpochError::Io,
+        })?;
+        root_secure(&self.root)?;
+        FileExt::try_lock_shared(&self.lock).map_err(|e|{
+            if e.kind()==std::io::ErrorKind::WouldBlock {
+                EpochError::Busy
+            } else {
+                EpochError::Io
+            }
+        })?;
+        Ok(Locked{file:&self.lock,_local:local})
+    }
     fn initialize_if_empty(&self)->Result<(),EpochError>{
         let anchor_exists=self.marker.exists();
         let journal_exists=self.journal.exists();
@@ -250,6 +269,15 @@ impl LocalEpochAuthority {
     }
     /// Hold a shared OS lock *throughout* the budget mutation, preventing a
     /// cooperating new supervisor from superseding this epoch mid-operation.
+    /// Fails with Busy rather than parking a reusable carrier on another
+    /// supervisor's epoch lock. The closure must remain short and host-only.
+    pub fn try_with_current<T>(&self,lease:&SupervisorLease,
+        operation:impl FnOnce()->T)->Result<T,EpochError>{
+        let _guard=self.try_lock_shared()?;
+        if lease.tenant!=self.tenant {return Err(EpochError::StaleEpoch);}
+        if self.read_head()?!=lease.epoch {return Err(EpochError::StaleEpoch);}
+        Ok(operation())
+    }
     pub fn with_current<T>(&self,lease:&SupervisorLease,
         operation:impl FnOnce()->T)->Result<T,EpochError>{
         let _guard=self.lock(false)?;
@@ -260,10 +288,61 @@ impl LocalEpochAuthority {
     }
 }
 
+const MAX_PERMIT_BYTES:usize=512;
+const MAX_PERMIT_TTL:u64=600;
+fn valid_permit_key_id(s:&str)->bool{
+    let b=s.as_bytes();
+    (3..=32).contains(&b.len())&&b[0].is_ascii_lowercase()&&
+    b.iter().all(|x|x.is_ascii_lowercase()||x.is_ascii_digit()||*x==b'-')&&!s.ends_with('-')
+}
+fn permit_number(s:&str)->Result<u64,EpochError>{
+    if s.is_empty()||s.len()>20||!s.bytes().all(|b|b.is_ascii_digit()){
+        return Err(EpochError::InvalidPermit);
+    }
+    let n=s.parse::<u64>().map_err(|_|EpochError::InvalidPermit)?;
+    if n.to_string()!=s{return Err(EpochError::InvalidPermit);}Ok(n)
+}
+fn permit_signature(s:&str)->Result<Signature,EpochError>{
+    if s.len()!=128{return Err(EpochError::InvalidPermit);}
+    let mut bytes=[0u8;64];let input=s.as_bytes();
+    for i in 0..64{
+        let nibble=|b:u8|match b{b'0'..=b'9'=>Some(b-b'0'),b'a'..=b'f'=>Some(b-b'a'+10),_=>None};
+        bytes[i]=(nibble(input[i*2]).ok_or(EpochError::InvalidPermit)?<<4)|
+            nibble(input[i*2+1]).ok_or(EpochError::InvalidPermit)?;
+    }
+    Ok(Signature::from_bytes(&bytes))
+}
+struct PermitTrust{kid:String,key:VerifyingKey}
+impl PermitTrust{
+    fn new(kid:&str,key:[u8;32])->Result<Self,EpochError>{
+        if !valid_permit_key_id(kid){return Err(EpochError::InvalidPermit);}
+        let key=VerifyingKey::from_bytes(&key).map_err(|_|EpochError::InvalidPermit)?;
+        Ok(Self{kid:kid.into(),key})
+    }
+    fn verify(&self,raw:&str,tenant:&str,actor:&str,generation:u64,now:u64)
+        ->Result<(),EpochError>{
+        if raw.len()>MAX_PERMIT_BYTES||!raw.is_ascii(){return Err(EpochError::InvalidPermit);}
+        let fields:Vec<&str>=raw.split('.').collect();
+        if fields.len()!=8||fields[0]!="attoepoch1"||fields[1]!=self.kid||
+           fields[2]!=tenant||fields[3]!=actor{return Err(EpochError::InvalidPermit);}
+        let tag=permit_signature(fields[7])?;
+        let payload=raw.rsplit_once('.').ok_or(EpochError::InvalidPermit)?.0;
+        self.key.verify_strict(payload.as_bytes(),&tag).map_err(|_|EpochError::InvalidPermit)?;
+        let signed_generation=permit_number(fields[4])?;
+        if signed_generation==0||signed_generation!=generation{return Err(EpochError::StaleGeneration);}
+        let from=permit_number(fields[5])?;let until=permit_number(fields[6])?;
+        if from>=until||until-from>MAX_PERMIT_TTL{return Err(EpochError::InvalidPermit);}
+        if now<from{return Err(EpochError::NotYetValid);}
+        if now>=until{return Err(EpochError::Expired);}
+        Ok(())
+    }
+}
+
 pub struct FencedTenantBudget {
     inner:TenantBudget,
     authority:LocalEpochAuthority,
     lease:SupervisorLease,
+    permit_trust:Option<PermitTrust>,
 }
 impl FencedTenantBudget {
     pub fn open(root:&Path,tenant:&str,max_total:u64,
@@ -272,11 +351,29 @@ impl FencedTenantBudget {
             .map_err(EpochError::Budget)?;
         let authority=LocalEpochAuthority::open(root,tenant)?;
         let lease=authority.claim_next()?;
-        Ok(Self{inner,authority,lease})
+        Ok(Self{inner,authority,lease,permit_trust:None})
+    }
+    pub fn open_supervised(root:&Path,tenant:&str,max_total:u64,max_actor:u64,
+        max_actors:usize,kid:&str,trusted_key:[u8;32])->Result<Self,EpochError>{
+        let trust=PermitTrust::new(kid,trusted_key)?;
+        let mut budget=Self::open(root,tenant,max_total,max_actor,max_actors)?;
+        budget.permit_trust=Some(trust);
+        Ok(budget)
     }
     pub fn supervisor_epoch(&self)->u64 {self.lease.epoch()}
     pub fn start(&mut self,actor:&str)->Result<ActorHandle,EpochError>{
+        if self.permit_trust.is_some(){return Err(EpochError::SupervisorRequired);}
         self.authority.with_current(&self.lease,||self.inner.start(actor))?
+            .map_err(EpochError::Budget)
+    }
+    /// expected_generation MUST come from the independently authenticated
+    /// durable-object snapshot, never from caller-controlled token fields.
+    pub fn start_verified(&mut self,actor:&str,permit:&str,
+        expected_generation:u64,trusted_now:u64)->Result<ActorHandle,EpochError>{
+        let trust=self.permit_trust.as_ref().ok_or(EpochError::SupervisorRequired)?;
+        trust.verify(permit,&self.inner.tenant,actor,expected_generation,trusted_now)?;
+        self.authority.with_current(&self.lease,||
+            self.inner.start_at_generation(actor,expected_generation))?
             .map_err(EpochError::Budget)
     }
     pub fn allocate(&mut self,actor:&ActorHandle,bytes:u64)->Result<Ref32,EpochError>{
@@ -286,6 +383,32 @@ impl FencedTenantBudget {
     pub fn retire(&mut self,actor:&ActorHandle)->Result<u64,EpochError>{
         self.authority.with_current(&self.lease,||self.inner.retire(actor))?
             .map_err(EpochError::Budget)
+    }
+    /// Require that activation was explicitly configured for signed,
+    /// supervisor-issued permits; legacy unsupervised mode is not sufficient
+    /// authority for shared-region admission.
+    pub fn require_signed_supervised(&self)->Result<(),EpochError>{
+        if self.permit_trust.is_none(){return Err(EpochError::SupervisorRequired);}
+        self.validate_current_epoch()
+    }
+    /// Short, epoch-fenced proof that an opaque actor handle remains live.
+    /// Use only at trusted scheduler admission. It does not prove quiescence
+    /// or allow returning a guest pointer across the supervisor file lock.
+    pub fn validate_active_actor(&self,actor:&ActorHandle)->Result<(),EpochError>{
+        self.authority.with_current(&self.lease,||
+            self.inner.validate_active_actor(actor))?.map_err(EpochError::Budget)
+    }
+    /// Check the durable supervisor epoch before granting new state permits.
+    pub fn validate_current_epoch(&self)->Result<(),EpochError>{
+        self.authority.with_current(&self.lease,||())
+    }
+    /// Carrier-safe preflight; Busy asks the scheduler to retry later.
+    pub fn try_validate_active_actor(&self,actor:&ActorHandle)->Result<(),EpochError>{
+        self.authority.try_with_current(&self.lease,||
+            self.inner.validate_active_actor(actor))?.map_err(EpochError::Budget)
+    }
+    pub fn try_validate_current_epoch(&self)->Result<(),EpochError>{
+        self.authority.try_with_current(&self.lease,||())
     }
     pub fn charged_bytes(&self)->Result<u64,EpochError>{
         self.authority.with_current(&self.lease,||self.inner.charged_bytes())
@@ -428,5 +551,81 @@ mod tests {
             assert!(matches!(LocalEpochAuthority::open(&root.0,s),
                 Err(EpochError::BadTenant)));
         }
+    }
+}
+
+
+#[cfg(all(test,unix))]
+mod canonical_signed_admission_tests{
+    use super::*;
+    use ed25519_dalek::{SigningKey,Signer,Signature};
+    use std::fs;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU64,Ordering};
+    static NEXT:AtomicU64=AtomicU64::new(0);
+    struct Temp(PathBuf);
+    impl Temp{
+        fn new()->Self{
+            let n=NEXT.fetch_add(1,Ordering::Relaxed);
+            let p=std::env::temp_dir().join(format!("atto-canonical-admission-{}-{n}",std::process::id()));
+            use std::os::unix::fs::DirBuilderExt;
+            let mut b=fs::DirBuilder::new();b.mode(0o700);b.create(&p).unwrap();Self(p)
+        }
+    }
+    impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
+    fn signing_key()->SigningKey{SigningKey::from_bytes(&[5;32])}
+    fn permit(tenant:&str,actor:&str,generation:u64,nbf:u64,exp:u64)->String{
+        let payload=format!("attoepoch1.epoch-a.{tenant}.{actor}.{generation}.{nbf}.{exp}");
+        let sig:Signature=signing_key().sign(payload.as_bytes());
+        let mut hex=String::new();for b in sig.to_bytes(){hex.push_str(&format!("{b:02x}"));}
+        format!("{payload}.{hex}")
+    }
+    #[test]
+    fn durable_supervisor_permit_admits_existing_fenced_budget(){
+        let t=Temp::new();
+        let mut b=FencedTenantBudget::open_supervised(&t.0,"Tenant_42",64,32,2,
+            "epoch-a",signing_key().verifying_key().to_bytes()).unwrap();
+        let p=permit("Tenant_42","actor-one",1,100,200);
+        // Exact output fixture shared with atto-durable-objects.atto M1.
+        assert_eq!(p,"attoepoch1.epoch-a.Tenant_42.actor-one.1.100.200.e1153025f7e89040f9043b7c52a76ca93815c47db488ac484946837851e3f3338ac4391d5ea8bfad63ae7dc0aa712c7c617b74ac418fea58fc84bbd56b81640d");
+        let actor=b.start_verified("actor-one",&p,1,100).unwrap();
+        assert_eq!(actor.generation(),1);
+        assert_eq!(b.allocate(&actor,8),Ok(Ref32(1)));
+        assert_eq!(b.charged_bytes(),Ok(8));
+    }
+    #[test]
+    fn no_unsupervised_fallback_in_supervisor_mode(){
+        let t=Temp::new();let mut b=FencedTenantBudget::open_supervised(&t.0,
+            "Tenant_42",64,32,2,"epoch-a",signing_key().verifying_key().to_bytes()).unwrap();
+        assert_eq!(b.start("actor-one"),Err(EpochError::SupervisorRequired));
+        assert_eq!(b.charged_bytes(),Ok(0));
+    }
+    #[test]
+    fn signed_permit_tenant_actor_generation_signature_and_time_are_checked(){
+        let t=Temp::new();let mut b=FencedTenantBudget::open_supervised(&t.0,
+            "Tenant_42",64,32,2,"epoch-a",signing_key().verifying_key().to_bytes()).unwrap();
+        let valid=permit("Tenant_42","actor-one",1,100,200);
+        for bad in [valid.replace("Tenant_42","tenant_42"),valid.replace("actor-one","actor-two"),
+            valid.replace("epoch-a","epoch-b"),valid.replace(".1.100.",".2.100."),
+            valid.replace(".200.",".201."),format!("{valid}\n")]{
+            assert!(b.start_verified("actor-one",&bad,1,150).is_err());
+            assert_eq!(b.charged_bytes(),Ok(0));
+        }
+        assert_eq!(b.start_verified("actor-one",&valid,2,150),Err(EpochError::StaleGeneration));
+        assert_eq!(b.start_verified("actor-one",&valid,1,99),Err(EpochError::NotYetValid));
+        assert_eq!(b.start_verified("actor-one",&valid,1,200),Err(EpochError::Expired));
+    }
+    #[test]
+    fn signed_admission_still_uses_the_single_existing_budget_and_epoch_fence(){
+        let t=Temp::new();let key=signing_key();
+        let mut first=FencedTenantBudget::open_supervised(&t.0,"Tenant_42",64,32,2,
+            "epoch-a",key.verifying_key().to_bytes()).unwrap();
+        let old=permit("Tenant_42","actor-one",1,100,200);
+        let actor=first.start_verified("actor-one",&old,1,120).unwrap();
+        let mut restarted=FencedTenantBudget::open_supervised(&t.0,"Tenant_42",64,32,2,
+            "epoch-a",key.verifying_key().to_bytes()).unwrap();
+        assert_eq!(first.allocate(&actor,8),Err(EpochError::StaleEpoch));
+        let new=permit("Tenant_42","actor-two",2,100,200);
+        assert!(restarted.start_verified("actor-two",&new,2,120).is_ok());
     }
 }
