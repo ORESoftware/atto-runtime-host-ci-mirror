@@ -1,0 +1,43 @@
+name: M0 Rust library tests (not hosted service certification)
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rust-library:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact proposed source commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Bind source commit and tree
+        env:
+          SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$SOURCE_HEAD"
+          echo "source_head=$SOURCE_HEAD"
+          git rev-parse 'HEAD^{tree}'
+      - name: Record installed Rust toolchain
+        run: |
+          set -euo pipefail
+          rustc --version --verbose
+          cargo --version
+      - name: Execute Rust library unit tests
+        run: |
+          set -euo pipefail
+          cargo test --all-targets --verbose
+      - name: Confirm checked-out commit unchanged
+        env:
+          SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_HEAD"
+          echo "M0_RUST_LIBRARY_TESTS_EXECUTED=$SOURCE_HEAD"

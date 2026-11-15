@@ -1,0 +1,15 @@
+[package]
+name = "atto-runtime-host"
+version = "0.1.0"
+edition = "2021"
+publish = false
+rust-version = "1.80"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+# Cross-process advisory OS lock for the fsynced local-epoch reference.
+fs2 = "=0.4.3"
+# Unix O_NOFOLLOW/O_CLOEXEC used only through safe OpenOptions APIs.
+libc = "0.2"
