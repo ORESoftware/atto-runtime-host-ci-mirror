@@ -5,9 +5,9 @@ pub fnc valid_v1_version(int version): bool {
 }
 
 pub fnc valid_v1_memory_bytes(int memory_bytes): bool {
-    return memory_bytes >= 1048576 && memory_bytes <= 1099511627776;
+    return And(memory_bytes >= 1048576, memory_bytes <= 1099511627776);
 }
 
 pub fnc valid_v1_cpu_millis(int cpu_millis): bool {
-    return cpu_millis >= 1 && cpu_millis <= 60000;
+    return And(cpu_millis >= 1, cpu_millis <= 60000);
 }
