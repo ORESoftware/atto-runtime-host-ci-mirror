@@ -1,0 +1,16 @@
+package atto:cloud-contracts@1.0.0;
+
+// Host-minted opaque resource, not a tenant authorization implementation.
+interface capability-authority {
+  resource deployment-capability;
+
+  enum action { prepare, inspect, stop }
+  enum access-error { denied, expired, revoked, wrong-tenant }
+
+  authorize: func(capability: borrow<deployment-capability>, tenant-id: string, operation: action) -> result<_, access-error>;
+  revoke: func(capability: own<deployment-capability>) -> result<_, access-error>;
+}
+
+world capability-checked-host {
+  import capability-authority;
+}
