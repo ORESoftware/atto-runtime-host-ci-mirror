@@ -131,6 +131,19 @@ impl TenantBudget {
         self.live.remove(&actor.actor);
         Ok(reclaimed)
     }
+    /// Returns logical uncommitted tenant capacity. This is not physical RAM,
+    /// a cryptographic capability, or an authorization decision for callers.
+    pub fn remaining_tenant_bytes(&self) -> u64 {
+        self.max_total - self.charged
+    }
+    /// Query logical per-actor charges only for an opaque, active handle
+    /// issued by this exact budget instance and generation. Never use string
+    /// actor IDs as authority at an external API boundary.
+    pub fn actor_charged_bytes(&self, actor: &ActorHandle) -> Result<u64, Denial> {
+        self.validate_active_actor(actor)?;
+        self.live.get(&actor.actor).map(|slot| slot.bump_bytes)
+            .ok_or(Denial::StaleHandle)
+    }
     pub fn charged_bytes(&self)->u64{self.charged}
     pub fn live_actors(&self)->usize{self.live.len()}
 }

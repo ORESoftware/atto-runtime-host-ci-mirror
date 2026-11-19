@@ -35,6 +35,13 @@ jobs:
           set -euo pipefail
           rustc --version --verbose
           cargo --version
+      - name: Enforce Rust-first test and CI scripts
+        run: |
+          set -euo pipefail
+          rustc --edition=2021 --test tools/rust_first_guard.rs -o /tmp/rust_policy_tests
+          /tmp/rust_policy_tests
+          rustc --edition=2021 tools/rust_first_guard.rs -o /tmp/rust_policy
+          /tmp/rust_policy .
       - name: Execute Rust library unit tests
         run: |
           set -euo pipefail
