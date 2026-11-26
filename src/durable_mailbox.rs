@@ -541,6 +541,55 @@ mod tests {
     }
 
     #[test]
+    fn concurrent_identical_keys_admit_one_durable_message_across_open_handles() {
+        // Open separate WAL handles, not just threads sharing a local mutex:
+        // the cross-descriptor lock must serialize the idempotency decision.
+        let root = Temp::new();
+        let (budget, actor) = budget(&root.0, 1, "actor-one");
+        let left = DurableMailbox::open_supervised(&root.0, "Tenant_42",
+            "actor-one", &budget, &actor, 32, 4096).unwrap();
+        let right = DurableMailbox::open_supervised(&root.0, "Tenant_42",
+            "actor-one", &budget, &actor, 32, 4096).unwrap();
+        let (a, b) = std::thread::scope(|scope| {
+            let a = scope.spawn(|| left.enqueue(&budget, key(88), b"identical"));
+            let b = scope.spawn(|| right.enqueue(&budget, key(88), b"identical"));
+            (a.join().unwrap(), b.join().unwrap())
+        });
+        assert_eq!(a, Ok(1));
+        assert_eq!(b, Ok(1));
+        let pending = left.replay_unacknowledged(&budget).unwrap();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].payload, b"identical");
+        assert_eq!(right.enqueue(&budget, key(88), b"changed"),
+            Err(MailboxError::DuplicateKeyConflict));
+    }
+
+    #[test]
+    fn concurrent_distinct_keys_allocate_unique_ids_without_lost_wal_frames() {
+        let root = Temp::new();
+        let (budget, actor) = budget(&root.0, 1, "actor-one");
+        let wal = DurableMailbox::open_supervised(&root.0, "Tenant_42",
+            "actor-one", &budget, &actor, 32, 4096).unwrap();
+        let ids = std::thread::scope(|scope| {
+            let jobs: Vec<_> = (1..=12u64).map(|i| {
+                let b = &budget;
+                let m = &wal;
+                scope.spawn(move || m.enqueue(b, key(i), b"one"))
+            }).collect();
+            jobs.into_iter().map(|job| job.join().unwrap().unwrap())
+                .collect::<Vec<u64>>()
+        });
+        let unique: std::collections::BTreeSet<_> = ids.iter().copied().collect();
+        assert_eq!(unique.len(), 12);
+        assert_eq!(unique.iter().copied().collect::<Vec<_>>(),
+            (1..=12u64).collect::<Vec<_>>());
+        let pending = wal.replay_unacknowledged(&budget).unwrap();
+        assert_eq!(pending.len(), 12);
+        assert_eq!(pending.iter().map(|mail| mail.id).collect::<Vec<_>>(),
+            (1..=12u64).collect::<Vec<_>>());
+    }
+
+    #[test]
     fn thousand_signed_supervisor_epochs_keep_replay_and_sibling_mail_consistent() {
         let root=Temp::new();
         let mut prior_epoch=0u64;
