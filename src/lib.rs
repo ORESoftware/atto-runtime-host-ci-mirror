@@ -12,10 +12,12 @@ use std::sync::atomic::{AtomicU64,Ordering};
 // cross-process epoch. A real host must bind handles to a trusted supervisor.
 static NEXT_INSTANCE:AtomicU64=AtomicU64::new(1);
 pub const MAX_ACTOR_HEAP_BYTES: u64 = 64 * 1024 * 1024;
+/// Maximum distinct actor names remembered per budget instance/epoch.
+pub const MAX_ACTOR_IDENTITIES: usize = 65_536;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Denial { InvalidLimit, InvalidActor, AlreadyActive, TooManyActors,
-    StaleHandle, ActorQuota, TenantQuota, ArithmeticOverflow }
+    StaleHandle, ActorQuota, TenantQuota, ArithmeticOverflow, ActorIdentityQuota }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActorHandle { tenant: String, actor: String, generation: u64, instance: u64 }
 impl ActorHandle {
@@ -39,6 +41,7 @@ pub struct TenantBudget {
     max_total: u64,
     max_actor: u64,
     max_actors: usize,
+    max_identities: usize,
     charged: u64,
     live: BTreeMap<String, ActorSlot>,
     last_generation: BTreeMap<String, u64>,
@@ -66,12 +69,25 @@ impl TenantBudget {
         if generation==0 || self.last_generation.get(name).copied().unwrap_or(0)>=generation {
             return Err(Denial::StaleHandle);
         }
+        // Never evict retired generation records: doing so could resurrect
+        // a stale handle. Deny new identities before changing any state.
+        if !self.last_generation.contains_key(name) &&
+            self.last_generation.len() >= self.max_identities {
+            return Err(Denial::ActorIdentityQuota);
+        }
         self.live.insert(name.into(),ActorSlot{generation,bump_bytes:0});
         self.last_generation.insert(name.into(),generation);
         Ok(ActorHandle{tenant:self.tenant.clone(),actor:name.into(),generation,instance:self.instance})
     }
     pub fn new(tenant:&str,max_total:u64,max_actor:u64,max_actors:usize)->Result<Self,Denial>{
-        if !canonical_tenant_id(tenant)||max_actor==0||max_actor>MAX_ACTOR_HEAP_BYTES||
+        Self::with_actor_identity_limit(tenant,max_total,max_actor,max_actors,MAX_ACTOR_IDENTITIES)
+    }
+    /// Bound logical generation history as well as simultaneous live actors.
+    /// Restarting a known identity consumes no additional history entry.
+    pub fn with_actor_identity_limit(tenant:&str,max_total:u64,max_actor:u64,
+        max_actors:usize,max_identities:usize)->Result<Self,Denial>{
+        if max_identities < max_actors || max_identities > MAX_ACTOR_IDENTITIES ||
+            !canonical_tenant_id(tenant)||max_actor==0||max_actor>MAX_ACTOR_HEAP_BYTES||
             max_total==0||max_total<max_actor||max_actors==0||max_actors>4096 {
             return Err(Denial::InvalidLimit);
         }
@@ -86,7 +102,7 @@ impl TenantBudget {
                 Err(observed)=>candidate=observed,
             }
         };
-        Ok(Self {tenant:tenant.into(),instance,max_total,max_actor,max_actors,charged:0,
+        Ok(Self {tenant:tenant.into(),instance,max_total,max_actor,max_actors,max_identities,charged:0,
             live:BTreeMap::new(),last_generation:BTreeMap::new()})
     }
     pub fn start(&mut self,name:&str)->Result<ActorHandle,Denial>{
@@ -248,6 +264,47 @@ mod tests {
         assert_eq!(next.retire(&previous),Err(Denial::StaleHandle));
         assert_eq!(next.allocate(&current,8),Ok(Ref32(1)));
     }
+    #[test] fn retired_identity_history_is_bounded_without_eviction(){
+        let mut m=TenantBudget::with_actor_identity_limit("tenant-a",64,32,1,2).unwrap();
+        let a=m.start("actor-a").unwrap();
+        assert_eq!(m.retire(&a),Ok(0));
+        let b=m.start("actor-b").unwrap();
+        assert_eq!(m.retire(&b),Ok(0));
+        for _ in 0..8 {
+            assert_eq!(m.start("actor-c"),Err(Denial::ActorIdentityQuota));
+            assert_eq!(m.live_actors(),0);
+            assert_eq!(m.charged_bytes(),0);
+            assert_eq!(m.last_generation.len(),2);
+        }
+        let fresh=m.start("actor-a").unwrap();
+        assert_eq!(fresh.generation(),a.generation()+1);
+        assert_eq!(m.allocate(&a,8),Err(Denial::StaleHandle));
+        assert_eq!(m.allocate(&fresh,8),Ok(Ref32(1)));
+        assert_eq!(m.retire(&a),Err(Denial::StaleHandle));
+        assert_eq!(m.retire(&fresh),Ok(8));
+        assert_eq!(m.start("actor-c"),Err(Denial::ActorIdentityQuota));
+        assert_eq!(m.last_generation.len(),2);
+    }
+
+    #[test] fn explicit_generation_admission_shares_history_bound(){
+        let mut m=TenantBudget::with_actor_identity_limit("tenant-a",64,32,1,1).unwrap();
+        let a=m.start_at_generation("actor-a",7).unwrap();
+        assert_eq!(m.retire(&a),Ok(0));
+        assert_eq!(m.start_at_generation("actor-b",9),Err(Denial::ActorIdentityQuota));
+        assert_eq!(m.start_at_generation("actor-a",7),Err(Denial::StaleHandle));
+        let fresh=m.start_at_generation("actor-a",8).unwrap();
+        assert_eq!(fresh.generation(),8);
+        assert_eq!(m.last_generation.len(),1);
+    }
+
+    #[test] fn identity_limit_must_cover_live_capacity_and_be_bounded(){
+        for limit in [0,1,MAX_ACTOR_IDENTITIES+1,usize::MAX] {
+            assert!(matches!(TenantBudget::with_actor_identity_limit("tenant-a",64,32,2,limit),
+                Err(Denial::InvalidLimit)));
+        }
+        assert!(TenantBudget::with_actor_identity_limit("tenant-a",64,32,2,2).is_ok());
+    }
+
     #[test] fn tenant_v1_denies_noncanonical_pathlike_and_unicode_ids() {
         for id in ["","../tenant","tenant/a"," tenant","tenant ","T\n","é",
             &"x".repeat(129)] {
