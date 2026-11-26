@@ -85,3 +85,47 @@ fn recycled_actor_generation_never_revalidates_any_old_handle() {
     }
     assert_eq!(budget.live_actors(), 0);
 }
+
+#[test]
+fn failed_reservation_does_not_advance_offset_and_reclaim_preserves_sibling() {
+    let mut budget = TenantBudget::new("Tenant_42", 40, 32, 3).unwrap();
+    let a = budget.start("worker-a").unwrap();
+    let b = budget.start("worker-b").unwrap();
+    assert_eq!(budget.allocate(&a, 9).unwrap().word(), 1);
+    assert_eq!(budget.allocate(&b, 16).unwrap().word(), 1);
+    assert_eq!(budget.allocate(&a, 17), Err(Denial::ActorQuota));
+    assert_eq!(budget.allocate(&a, 9), Err(Denial::TenantQuota));
+    assert_eq!(budget.actor_charged_bytes(&a), Ok(16));
+    assert_eq!(budget.actor_charged_bytes(&b), Ok(16));
+    assert_eq!(budget.charged_bytes(), 32);
+    // The failed allocations must not consume offsets or aggregate capacity.
+    assert_eq!(budget.allocate(&a, 1).unwrap().word(), 3);
+    assert_eq!(budget.remaining_tenant_bytes(), 0);
+    assert_eq!(budget.retire(&a), Ok(24));
+    assert_eq!(budget.actor_charged_bytes(&b), Ok(16));
+    assert_eq!(budget.allocate(&b, 8).unwrap().word(), 3);
+    let restarted = budget.start("worker-a").unwrap();
+    assert_eq!(budget.allocate(&restarted, 8).unwrap().word(), 1);
+    assert_eq!(budget.retire(&a), Err(Denial::StaleHandle));
+    assert_eq!(budget.charged_bytes(), 32);
+    assert_eq!(budget.retire(&b), Ok(24));
+    assert_eq!(budget.retire(&restarted), Ok(8));
+    assert_eq!(budget.charged_bytes(), 0);
+}
+
+#[test]
+fn non_multiple_of_word_budgets_cannot_overcommit_rounding() {
+    let mut budget = TenantBudget::new("Tenant_42", 23, 15, 3).unwrap();
+    let a = budget.start("worker-a").unwrap();
+    let b = budget.start("worker-b").unwrap();
+    let c = budget.start("worker-c").unwrap();
+    assert_eq!(budget.allocate(&a, 9), Err(Denial::ActorQuota));
+    assert_eq!(budget.allocate(&a, 8).unwrap().word(), 1);
+    assert_eq!(budget.allocate(&b, 1).unwrap().word(), 1);
+    assert_eq!(budget.allocate(&c, 1), Err(Denial::TenantQuota));
+    assert_eq!(budget.remaining_tenant_bytes(), 7);
+    assert_eq!(budget.actor_charged_bytes(&c), Ok(0));
+    assert_eq!(budget.retire(&b), Ok(8));
+    assert_eq!(budget.allocate(&c, 1).unwrap().word(), 1);
+    assert_eq!(budget.charged_bytes(), 16);
+}
