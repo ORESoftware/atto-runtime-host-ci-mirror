@@ -590,6 +590,84 @@ mod tests {
     }
 
     #[test]
+    fn concurrent_acknowledgement_is_single_commit_and_restart_preserves_receipt() {
+        let root = Temp::new();
+        let (budget, actor) = budget(&root.0, 1, "actor-one");
+        let left = DurableMailbox::open_supervised(&root.0, "Tenant_42",
+            "actor-one", &budget, &actor, 32, 4096).unwrap();
+        let right = DurableMailbox::open_supervised(&root.0, "Tenant_42",
+            "actor-one", &budget, &actor, 32, 4096).unwrap();
+        assert_eq!(left.enqueue(&budget, key(1), b"processed"), Ok(1));
+        assert_eq!(left.enqueue(&budget, key(2), b"survivor"), Ok(2));
+
+        let barrier = std::sync::Barrier::new(2);
+        let (a, b) = std::thread::scope(|scope| {
+            let a = scope.spawn(|| {
+                barrier.wait();
+                left.acknowledge(&budget, 1)
+            });
+            let b = scope.spawn(|| {
+                barrier.wait();
+                right.acknowledge(&budget, 1)
+            });
+            (a.join().unwrap(), b.join().unwrap())
+        });
+        assert!(matches!((a, b),
+            (Ok(()), Err(MailboxError::NotPending)) |
+            (Err(MailboxError::NotPending), Ok(()))));
+        assert_eq!(right.enqueue(&budget, key(1), b"processed"), Ok(1));
+        let pending = left.replay_unacknowledged(&budget).unwrap();
+        assert_eq!(pending.iter().map(|m| m.id).collect::<Vec<_>>(), vec![2]);
+        drop(right);
+
+        let (new_budget, _new_actor, restarted) = open(&root.0, 2, "actor-one");
+        assert_eq!(left.acknowledge(&budget, 2),
+            Err(MailboxError::Epoch(EpochError::StaleEpoch)));
+        assert_eq!(restarted.enqueue(&new_budget, key(1), b"processed"), Ok(1));
+        assert_eq!(restarted.acknowledge(&new_budget, 1), Err(MailboxError::NotPending));
+        assert_eq!(restarted.enqueue(&new_budget, key(3), b"new"), Ok(3));
+        let pending = restarted.replay_unacknowledged(&new_budget).unwrap();
+        assert_eq!(pending.iter().map(|m| m.id).collect::<Vec<_>>(), vec![2, 3]);
+        assert_eq!(pending[0].payload, b"survivor");
+        assert_eq!(pending[1].payload, b"new");
+    }
+
+    #[test]
+    fn acknowledgement_and_new_admission_at_capacity_are_linearizable() {
+        let root = Temp::new();
+        let (budget, actor) = budget(&root.0, 1, "actor-one");
+        let left = DurableMailbox::open_supervised(&root.0, "Tenant_42",
+            "actor-one", &budget, &actor, 1, 4096).unwrap();
+        let right = DurableMailbox::open_supervised(&root.0, "Tenant_42",
+            "actor-one", &budget, &actor, 1, 4096).unwrap();
+        assert_eq!(left.enqueue(&budget, key(1), b"first"), Ok(1));
+        let barrier = std::sync::Barrier::new(2);
+        let (ack, admit) = std::thread::scope(|scope| {
+            let ack = scope.spawn(|| {
+                barrier.wait();
+                left.acknowledge(&budget, 1)
+            });
+            let admit = scope.spawn(|| {
+                barrier.wait();
+                right.enqueue(&budget, key(2), b"next")
+            });
+            (ack.join().unwrap(), admit.join().unwrap())
+        });
+        assert_eq!(ack, Ok(()));
+        // Both serializations are legal; the identical retry must converge.
+        assert!(matches!(admit, Ok(2) | Err(MailboxError::Full)));
+        assert_eq!(right.enqueue(&budget, key(2), b"next"), Ok(2));
+        assert_eq!(right.enqueue(&budget, key(1), b"first"), Ok(1));
+        let pending = left.replay_unacknowledged(&budget).unwrap();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].id, 2);
+        assert_eq!(pending[0].payload, b"next");
+        assert_eq!(left.acknowledge(&budget, 2), Ok(()));
+        assert!(right.replay_unacknowledged(&budget).unwrap().is_empty());
+        assert_eq!(right.enqueue(&budget, key(3), b"third"), Ok(3));
+    }
+
+    #[test]
     fn thousand_signed_supervisor_epochs_keep_replay_and_sibling_mail_consistent() {
         let root=Temp::new();
         let mut prior_epoch=0u64;
