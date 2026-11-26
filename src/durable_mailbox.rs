@@ -15,6 +15,8 @@ use std::sync::Mutex;
 const PREFIX: &str = "ATTO-MAILBOX-WAL-v1\n";
 const MAX_BODY: usize = 1 + 8 + 8 + 16 + 2 + 1024;
 const MIN_BODY: usize = MAX_BODY - 1024;
+// Each pending message needs one length-prefixed, checksummed empty ACK frame.
+const ACK_FRAME_BYTES: u64 = (4 + MIN_BODY + 4) as u64;
 const MAX_WAL_CAP: u64 = 8 * 1024 * 1024;
 const MAX_PENDING_CAP: usize = 4096;
 
@@ -276,6 +278,15 @@ impl DurableMailbox {
                 return Err(MailboxError::DuplicateKeyConflict);
             }
             if state.pending.len() >= self.max_pending { return Err(MailboxError::Full); }
+            // Under the same journal lock, reserve the new enqueue frame and
+            // one ACK for every resulting pending message. A denial is neutral:
+            // no new ID, ingress receipt or frame is committed.
+            let pending_after = (state.pending.len() as u64) + 1;
+            let required = (state.valid_end as u64)
+                .checked_add(ACK_FRAME_BYTES + payload.len() as u64)
+                .and_then(|n| n.checked_add(pending_after.checked_mul(ACK_FRAME_BYTES)?))
+                .ok_or(MailboxError::Full)?;
+            if required > self.max_wal_bytes { return Err(MailboxError::Full); }
             let id = state.last_id.checked_add(1).ok_or(MailboxError::Exhausted)?;
             self.write_frame(1,id,key,payload,crash)?;
             Ok(id)
@@ -542,6 +553,50 @@ mod tests {
             assert_eq!(pending[0].payload, b"unrelated");
             assert_eq!(pending[1].payload, b"fresh");
         }
+    }
+
+    #[test]
+    fn admission_reserves_all_pending_acknowledgements_at_exact_byte_boundary() {
+        let root = Temp::new();
+        let (budget, actor) = budget(&root.0, 1, "actor-one");
+        let header_bytes = format!("{PREFIX}Tenant_42\nactor-one\n").len() as u64;
+        let cap = header_bytes + 4 * ACK_FRAME_BYTES + 16;
+        let m = DurableMailbox::open_supervised(&root.0, "Tenant_42",
+            "actor-one", &budget, &actor, 3, cap).unwrap();
+        assert_eq!(m.enqueue(&budget, key(1), b"12345678"), Ok(1));
+        let before = fs::metadata(&m.wal).unwrap().len();
+        assert_eq!(m.enqueue(&budget, key(2), b"123456789"), Err(MailboxError::Full));
+        assert_eq!(fs::metadata(&m.wal).unwrap().len(), before);
+        assert_eq!(m.enqueue(&budget, key(2), b"abcdefgh"), Ok(2));
+        assert_eq!(m.enqueue(&budget, key(3), b"x"), Err(MailboxError::Full));
+        assert_eq!(m.enqueue(&budget, key(1), b"12345678"), Ok(1));
+        assert_eq!(m.acknowledge(&budget, 2), Ok(()));
+        assert_eq!(m.acknowledge(&budget, 1), Ok(()));
+        assert_eq!(fs::metadata(&m.wal).unwrap().len(), cap);
+        assert!(m.replay_unacknowledged(&budget).unwrap().is_empty());
+        assert_eq!(m.enqueue(&budget, key(2), b"abcdefgh"), Ok(2));
+        assert_eq!(m.enqueue(&budget, key(3), b"x"), Err(MailboxError::Full));
+    }
+
+    #[test]
+    fn reserved_ack_space_survives_torn_ack_and_same_cap_restart() {
+        let root = Temp::new();
+        let (old_budget, old_actor) = budget(&root.0, 1, "actor-one");
+        let header_bytes = format!("{PREFIX}Tenant_42\nactor-one\n").len() as u64;
+        let cap = header_bytes + 2 * ACK_FRAME_BYTES + 8;
+        let old = DurableMailbox::open_supervised(&root.0, "Tenant_42",
+            "actor-one", &old_budget, &old_actor, 2, cap).unwrap();
+        assert_eq!(old.enqueue(&old_budget, key(1), b"12345678"), Ok(1));
+        assert_eq!(old.acknowledge_inner(1, Some(CrashPoint::TornBody)),
+            Err(MailboxError::CrashInjected));
+        let (new_budget, new_actor) = self::budget(&root.0, 2, "actor-one");
+        let next = DurableMailbox::open_supervised(&root.0, "Tenant_42",
+            "actor-one", &new_budget, &new_actor, 2, cap).unwrap();
+        assert_eq!(next.replay_unacknowledged(&new_budget).unwrap().len(), 1);
+        assert_eq!(next.enqueue(&new_budget, key(1), b"12345678"), Ok(1));
+        assert_eq!(next.acknowledge(&new_budget, 1), Ok(()));
+        assert_eq!(fs::metadata(&next.wal).unwrap().len(), cap);
+        assert!(next.replay_unacknowledged(&new_budget).unwrap().is_empty());
     }
 
     #[test]
