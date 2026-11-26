@@ -506,6 +506,45 @@ mod tests {
     }
 
     #[test]
+    fn acknowledgement_crash_matrix_preserves_other_mail_and_idempotency() {
+        for point in [CrashPoint::BeforeWrite, CrashPoint::TornLength,
+            CrashPoint::TornBody, CrashPoint::BeforeSync, CrashPoint::AfterSync] {
+            let root = Temp::new();
+            let (old_budget, _old_actor, old) = open(&root.0, 1, "actor-one");
+            assert_eq!(old.enqueue(&old_budget, key(1), b"effect"), Ok(1));
+            assert_eq!(old.enqueue(&old_budget, key(2), b"unrelated"), Ok(2));
+            assert_eq!(old.acknowledge_inner(1, Some(point)),
+                Err(MailboxError::CrashInjected));
+
+            let (new_budget, _new_actor, recovered) = open(&root.0, 2, "actor-one");
+            assert_eq!(old.acknowledge(&old_budget, 2),
+                Err(MailboxError::Epoch(EpochError::StaleEpoch)));
+            let pending = recovered.replay_unacknowledged(&new_budget).unwrap();
+            let ids: Vec<_> = pending.iter().map(|m| m.id).collect();
+            match point {
+                CrashPoint::BeforeWrite | CrashPoint::TornLength | CrashPoint::TornBody =>
+                    assert_eq!(ids, vec![1, 2]),
+                CrashPoint::AfterSync => assert_eq!(ids, vec![2]),
+                // BeforeSync represents unknown durability, not proof of an
+                // actual power failure. Either recovered outcome is legal.
+                CrashPoint::BeforeSync => assert!(ids == vec![1, 2] || ids == vec![2]),
+            }
+            assert_eq!(pending.last().unwrap().payload, b"unrelated");
+            assert_eq!(recovered.enqueue(&new_budget, key(1), b"effect"), Ok(1));
+            if ids.contains(&1) {
+                assert_eq!(recovered.acknowledge(&new_budget, 1), Ok(()));
+            }
+            assert_eq!(recovered.acknowledge(&new_budget, 1),
+                Err(MailboxError::NotPending));
+            assert_eq!(recovered.enqueue(&new_budget, key(3), b"fresh"), Ok(3));
+            let pending = recovered.replay_unacknowledged(&new_budget).unwrap();
+            assert_eq!(pending.iter().map(|m| m.id).collect::<Vec<_>>(), vec![2, 3]);
+            assert_eq!(pending[0].payload, b"unrelated");
+            assert_eq!(pending[1].payload, b"fresh");
+        }
+    }
+
+    #[test]
     fn pending_cap_and_journal_growth_fail_closed() {
         let root=Temp::new();
         let (budget,actor)=budget(&root.0,1,"actor-one");
