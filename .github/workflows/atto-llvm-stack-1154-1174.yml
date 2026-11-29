@@ -1,0 +1,60 @@
+name: Atto LLVM public exact-head stack 1154 1174
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/atto-llvm-stack-1154-1174.yml'
+permissions:
+  contents: read
+jobs:
+  checked-frontend:
+    if: github.head_ref == 'atto-llvm-validation/20261128-1154-1174'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      GIT_TERMINAL_PROMPT: '0'
+      BASE: 1df78542d07e395b6ba08041ed9d105fff4d1a04
+      ANGLE: 7a7338669d633ae963a57d2c436bde330ccea5bd
+      CONTEXT: 08e9b9ed3ae7dc13dda12ad2327e087c5bf2278a
+    steps:
+      - name: Fetch immutable public source without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init source
+          cd source
+          git config user.name 'Atto validation'
+          git config user.email 'atto-validation@example.invalid'
+          git -c credential.helper= fetch --no-tags https://github.com/atto-lang/atto-source.llvm.git "$BASE" "$ANGLE" "$CONTEXT"
+          for sha in "$BASE" "$ANGLE" "$CONTEXT"; do
+            test "$(git rev-parse "$sha^{commit}")" = "$sha"
+            git log -1 --format='%H %T' "$sha"
+          done
+          git checkout --detach "$BASE"
+          git merge --no-ff --no-edit "$ANGLE"
+          git log -1 --format='PREFIX %H %T'
+          test -z "$(git status --porcelain)"
+      - name: Verify angle-return prefix against current main
+        working-directory: source
+        run: |
+          set -euo pipefail
+          node --version
+          cargo --version
+          cargo test --locked --manifest-path frontend/Cargo.toml --test return_first_bullet -- --nocapture
+      - name: Integrate contextual checked-IR boundary without rewriting changes
+        working-directory: source
+        run: |
+          set -euo pipefail
+          git merge --no-ff --no-edit "$CONTEXT"
+          git merge-base --is-ancestor "$ANGLE" HEAD
+          git merge-base --is-ancestor "$CONTEXT" HEAD
+          git log -1 --format='STACK %H %T'
+          test -z "$(git status --porcelain)"
+      - name: Execute combined frontend regression suite
+        working-directory: source
+        run: |
+          set -euo pipefail
+          cargo test --locked --manifest-path frontend/Cargo.toml --lib -- --nocapture
+          cargo test --locked --manifest-path frontend/Cargo.toml --test return_first_bullet -- --nocapture
+          git log -1 --format='TESTED_STACK %H %T'
+          git diff --exit-code
