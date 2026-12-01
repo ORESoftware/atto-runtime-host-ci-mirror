@@ -64,7 +64,7 @@ jobs:
           test "$(git -C "$RUNNER_TEMP/atto-llvm" rev-parse HEAD)" = "5ecc6e65f82a093790495217dc1c1fff0f3c8416"
           git -C "$RUNNER_TEMP/atto-llvm" rev-parse 'HEAD^{tree}'
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends clang llvm-dev cmake ninja-build
+          sudo apt-get install -y --no-install-recommends clang llvm-dev lld cmake ninja-build nodejs
           cmake -G Ninja -S "$RUNNER_TEMP/atto-llvm" -B "$RUNNER_TEMP/atto-build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DLLVM_DIR="$(llvm-config --cmakedir)"
           cmake --build "$RUNNER_TEMP/atto-build" --target oreslang-llvmc oreslang-no-gc-ir-audit-build --parallel 2
       - name: Execute exact ring guests as native ELF at O0 and O2
@@ -74,3 +74,19 @@ jobs:
           export ORES_NO_GC_IR_AUDIT="$RUNNER_TEMP/atto-build/oreslang-no-gc-ir-audit"
           export ATTO_LLVM_ROOT="$RUNNER_TEMP/atto-llvm"
           bash scripts/qualify-llvm.sh
+      - name: Fetch pinned public Wasm bridge
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0
+          git init "$RUNNER_TEMP/atto-wasm"
+          git -C "$RUNNER_TEMP/atto-wasm" -c credential.helper= fetch --no-tags --depth=1 https://github.com/atto-lang/atto-source.wasm.git 88458d9daedcd8b9dc4ea1a284cbdc6a189d22bf
+          git -C "$RUNNER_TEMP/atto-wasm" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/atto-wasm" rev-parse HEAD)" = "88458d9daedcd8b9dc4ea1a284cbdc6a189d22bf"
+          git -C "$RUNNER_TEMP/atto-wasm" rev-parse 'HEAD^{tree}'
+          node --version
+      - name: Execute same scalar guests via real Wasm bridge
+        run: |
+          set -euo pipefail
+          export ORESLANG_LLVMC="$RUNNER_TEMP/atto-build/oreslang-llvmc"
+          export ATTO_WASM_ROOT="$RUNNER_TEMP/atto-wasm"
+          timeout 180 node scripts/qualify-wasm.mjs
