@@ -1,0 +1,114 @@
+// The supervisor owns four concrete handles and their accounting table.
+// Logical completion does not prove physical reclamation.
+pub async routine main(): void {
+    let mut Array<int> slots = slot_table.table_new();
+    val slotResult1: int = slot_table.table_apply(rt mut borrow slots,0,0,1,false);
+    stdio.stdout.write(slotResult1);
+    stdio.stdout.write("\n");
+    val slotResult2: int = slot_table.table_apply(rt mut borrow slots,1,0,1,false);
+    stdio.stdout.write(slotResult2);
+    stdio.stdout.write("\n");
+    val slotResult3: int = slot_table.table_apply(rt mut borrow slots,2,0,1,false);
+    stdio.stdout.write(slotResult3);
+    stdio.stdout.write("\n");
+    val slotResult4: int = slot_table.table_apply(rt mut borrow slots,3,0,1,false);
+    stdio.stdout.write(slotResult4);
+    stdio.stdout.write("\n");
+    val a = spawn RewardCell();
+    val b = spawn RewardCell();
+    val c = spawn RewardCell();
+    val d = spawn RewardCell();
+    await a.get_ready();
+    await b.get_ready();
+    await c.get_ready();
+    await d.get_ready();
+    val slotResult5: int = slot_table.table_apply(rt mut borrow slots,0,1,2,true);
+    stdio.stdout.write(slotResult5);
+    stdio.stdout.write("\n");
+    val slotResult6: int = slot_table.table_apply(rt mut borrow slots,1,1,2,true);
+    stdio.stdout.write(slotResult6);
+    stdio.stdout.write("\n");
+    val slotResult7: int = slot_table.table_apply(rt mut borrow slots,2,1,2,true);
+    stdio.stdout.write(slotResult7);
+    stdio.stdout.write("\n");
+    val slotResult8: int = slot_table.table_apply(rt mut borrow slots,3,1,2,true);
+    stdio.stdout.write(slotResult8);
+    stdio.stdout.write("\n");
+    val slotResult9: int = slot_table.table_occupied(rt mut borrow slots);
+    stdio.stdout.write(slotResult9);
+    stdio.stdout.write("\n");
+    a.send(0);
+    val invalid = (await a.outputs.next()).value.unwrap();
+    stdio.stdout.write(invalid.value);
+    stdio.stdout.write("\n");
+    let successesA: int = 0;
+    let successesB: int = 0;
+    let successesC: int = 0;
+    let successesD: int = 0;
+    let staticSuccess: int = 0;
+    for (let i = 0; i < 16; i = i + 1) {
+        a.send(1);
+        b.send(2);
+        c.send(3);
+        d.send(3);
+        val maila = (await a.outputs.next()).value.unwrap();
+        val resulta: int = maila.value;
+        stdio.stdout.write(resulta);
+        stdio.stdout.write("\n");
+        if resulta == 8 then successesA = successesA + 1; fi
+        staticSuccess = staticSuccess + 1;
+        val mailb = (await b.outputs.next()).value.unwrap();
+        val resultb: int = mailb.value;
+        stdio.stdout.write(resultb);
+        stdio.stdout.write("\n");
+        if resultb == 14 then successesB = successesB + 1; fi
+        staticSuccess = staticSuccess + 1;
+        val mailc = (await c.outputs.next()).value.unwrap();
+        val resultc: int = mailc.value;
+        stdio.stdout.write(resultc);
+        stdio.stdout.write("\n");
+        if resultc == 49 then successesC = successesC + 1; fi
+        staticSuccess = staticSuccess + 1;
+        val maild = (await d.outputs.next()).value.unwrap();
+        val resultd: int = maild.value;
+        stdio.stdout.write(resultd);
+        stdio.stdout.write("\n");
+        if resultd == 49 then successesD = successesD + 1; fi
+    }
+    stdio.stdout.write(successesA);
+    stdio.stdout.write("\n");
+    stdio.stdout.write(successesB);
+    stdio.stdout.write("\n");
+    stdio.stdout.write(successesC);
+    stdio.stdout.write("\n");
+    stdio.stdout.write(successesD);
+    stdio.stdout.write("\n");
+    stdio.stdout.write(successesA + successesB + successesC + successesD);
+    stdio.stdout.write("\n");
+    stdio.stdout.write(staticSuccess);
+    stdio.stdout.write("\n");
+    val slotResult10: int = slot_table.table_apply(rt mut borrow slots,0,1,4,false);
+    stdio.stdout.write(slotResult10);
+    stdio.stdout.write("\n");
+    val slotResult11: int = slot_table.table_apply(rt mut borrow slots,1,1,4,false);
+    stdio.stdout.write(slotResult11);
+    stdio.stdout.write("\n");
+    val slotResult12: int = slot_table.table_apply(rt mut borrow slots,2,1,4,false);
+    stdio.stdout.write(slotResult12);
+    stdio.stdout.write("\n");
+    val slotResult13: int = slot_table.table_apply(rt mut borrow slots,3,1,4,false);
+    stdio.stdout.write(slotResult13);
+    stdio.stdout.write("\n");
+    a.send(-5);
+    await a.get_done();
+    b.send(-5);
+    await b.get_done();
+    c.send(-5);
+    await c.get_done();
+    d.send(-5);
+    await d.get_done();
+    val slotResult14: int = slot_table.table_occupied(rt mut borrow slots);
+    stdio.stdout.write(slotResult14);
+    stdio.stdout.write("\n");
+    return;
+}
