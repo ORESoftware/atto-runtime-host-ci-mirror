@@ -1,0 +1,55 @@
+// Imports supplied before actor declarations by the qualification script.
+// Trusted routine relays observed output using concrete handles.
+// This is sequential request/response, not authenticated asynchronous delivery.
+pub async routine main(): void {
+    val sender = spawn AutoMorphCell();
+    val receiver = spawn AutoMorphCell();
+    await sender.get_ready();
+    await receiver.get_ready();
+    val reserved: int = childslot.slot_prepare(0,0,1,false);
+    val live: int = childslot.slot_prepare(reserved,1,2,true);
+    for (let i = 0; i < 8; i = i + 1) {
+        sender.send(1);
+        val role = (await sender.outputs.next()).value.unwrap();
+        stdio.stdout.write(role.value);
+        stdio.stdout.write("\n");
+    }
+    let last: int = 0;
+    for (let i = 1; i < 9; i = i + 1) {
+        sender.send(-1);
+        val observed = (await sender.outputs.next()).value.unwrap();
+        val kind: int = observed.value;
+        val candidate: int = signal.signal_prepare(live,live,1,1,last,i,kind);
+        stdio.stdout.write(candidate);
+        stdio.stdout.write("\n");
+        if candidate >= 0 then
+            receiver.send(kind);
+            val acknowledged = (await receiver.outputs.next()).value.unwrap();
+            stdio.stdout.write(acknowledged.value);
+            stdio.stdout.write("\n");
+            last = candidate;
+        fi
+    }
+    stdio.stdout.write(signal.signal_prepare(live,live,1,1,last,8,1));
+    stdio.stdout.write("\n");
+    stdio.stdout.write(signal.signal_prepare(live,live,1,1,last,10,1));
+    stdio.stdout.write("\n");
+    stdio.stdout.write(signal.signal_prepare(live,live,1,1,last,9,3));
+    stdio.stdout.write("\n");
+    receiver.send(-4);
+    val epoch = (await receiver.outputs.next()).value.unwrap();
+    stdio.stdout.write(epoch.value);
+    stdio.stdout.write("\n");
+    val retiring: int = childslot.slot_prepare(live,1,4,false);
+    sender.send(-5);
+    await sender.get_done();
+    stdio.stdout.write(signal.signal_prepare(retiring,live,1,1,last,9,1));
+    stdio.stdout.write("\n");
+    receiver.send(-1);
+    val remaining = (await receiver.outputs.next()).value.unwrap();
+    stdio.stdout.write(remaining.value);
+    stdio.stdout.write("\n");
+    receiver.send(-5);
+    await receiver.get_done();
+    return;
+}
