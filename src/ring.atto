@@ -33,3 +33,19 @@ pub fnc ring_step(int state, int rule): int {
     if rule > 255 then return -1; fi
     return ring_next_cells(state, rule, 128, 1, 2);
 }
+
+// Bounded multi-generation runner. Each generation reads only its prior word.
+fnc ring_run_valid(int state, int rule, int generations): int {
+    if generations == 0 then return state; fi
+    return ring_run_valid(ring_step(state, rule), rule, generations - 1);
+}
+
+pub fnc ring_run(int state, int rule, int generations): int {
+    if state < 0 then return -1; fi
+    if state > 255 then return -1; fi
+    if rule < 0 then return -1; fi
+    if rule > 255 then return -1; fi
+    if generations < 0 then return -1; fi
+    if generations > 64 then return -1; fi
+    return ring_run_valid(state, rule, generations);
+}
