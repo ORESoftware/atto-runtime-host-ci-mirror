@@ -22,11 +22,13 @@ define module population as
     }
 
     pub fnc ledger_epoch(int snapshot): int {
-        return ledger_quotient(snapshot, 256);
+        val epoch: int = ledger_quotient(snapshot, 256);
+        return epoch;
     }
 
     pub fnc ledger_live(int snapshot): int {
-        return ledger_quotient(snapshot - 256 * ledger_epoch(snapshot), 2);
+        val live: int = ledger_quotient(snapshot - 256 * ledger_epoch(snapshot), 2);
+        return live;
     }
 
     pub fnc ledger_pending(int snapshot): bool {
@@ -53,20 +55,24 @@ define module population as
             if live == 64 then return -5; fi
             // Leave at least one epoch for commit or cancellation.
             if epoch >= 65534 then return -3; fi
-            return ledger_snapshot(epoch + 1, live, true);
+            val replacement: int = ledger_snapshot(epoch + 1, live, true);
+            return replacement;
         fi
         if op == 2 then
             if pending == false then return -4; fi
-            return ledger_snapshot(epoch + 1, live + 1, false);
+            val replacement: int = ledger_snapshot(epoch + 1, live + 1, false);
+            return replacement;
         fi
         if op == 3 then
             if pending == false then return -4; fi
-            return ledger_snapshot(epoch + 1, live, false);
+            val replacement: int = ledger_snapshot(epoch + 1, live, false);
+            return replacement;
         fi
         if op == 4 then
             if pending then return -4; fi
             if live == 0 then return -5; fi
-            return ledger_snapshot(epoch + 1, live - 1, false);
+            val replacement: int = ledger_snapshot(epoch + 1, live - 1, false);
+            return replacement;
         fi
         return -1;
     }
