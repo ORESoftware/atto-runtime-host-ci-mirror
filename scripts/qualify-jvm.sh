@@ -102,6 +102,41 @@ sha256sum "$work/settlement_table.atto" "$work/spawn_lifecycle.atto" "$work/sett
 run_guest "$work" "$work/settlement-table-guest.atto"
 echo "EXECUTED_JVM settlement-aware capacity=64 exit=0"
 
+cp tests/settlement-isolation.atto "$work/settlement-isolation-guest.atto"
+sha256sum "$work/settlement_table.atto" "$work/spawn_lifecycle.atto" "$work/settlement-isolation-guest.atto"
+run_guest "$work" "$work/settlement-isolation-guest.atto"
+echo "EXECUTED_JVM settlement isolation positions=64 wrong-slot-pairs=4032 malformed-positions=64"
+
+cat src/reward.atto tests/reward.atto > "$work/reward-test.atto"
+sha256sum "$work/reward-test.atto"
+run_guest "$work" "$work/reward-test.atto"
+echo "EXECUTED_JVM reward updates=8481 selections=2000"
+
+printf '%s\n' 'import module childslot from "./childslot.atto";' 'import module signal from "./signal.atto";' > "$work/signal-relay-test.atto"
+cat src/autonomous.atto tests/signal-relay.atto >> "$work/signal-relay-test.atto"
+sha256sum "$work/signal-relay-test.atto" "$work/signal.atto" "$work/childslot.atto"
+printf '%s\n' 0 0 0 0 0 0 0 1 1 0 2 0 3 0 4 0 5 0 6 0 7 0 8 1 -6 -6 -7 1 -2 1 > "$work/expected-relay"
+run_guest "$work" "$work/signal-relay-test.atto" > "$work/actual-relay"
+diff -u "$work/expected-relay" "$work/actual-relay"
+echo "EXECUTED_JVM signal relay outputs=30"
+
+{ printf '%s\n' 'define module reward as'; cat src/reward.atto; printf '\n%s\n' 'end'; } > "$work/reward.atto"
+printf '%s\n' 'import module slot_table from "./slot_table.atto";' 'import module reward from "./reward.atto";' > "$work/organism-test.atto"
+cat src/reward-cell.atto tests/four-cell-organism.atto >> "$work/organism-test.atto"
+sha256sum "$work/reward.atto" "$work/organism-test.atto" "$work/slot_table.atto" "$work/childslot.atto"
+printf '%s\n' 5 5 5 5 6 6 6 6 4 -1 8 8 8 8 14 14 14 14 49 49 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 14 14 14 14 56 48 7 7 7 7 4 > "$work/expected-organism"
+run_guest "$work" "$work/organism-test.atto" > "$work/actual-organism"
+diff -u "$work/expected-organism" "$work/actual-organism"
+echo "EXECUTED_JVM four-cell organism outputs=85 adaptive=56/64 static=48/64"
+
+printf '%s\n' 'import module reward from "./reward.atto";' > "$work/workload-shift-test.atto"
+cat src/reward-cell.atto tests/workload-shift.atto >> "$work/workload-shift-test.atto"
+sha256sum "$work/workload-shift-test.atto" "$work/reward.atto"
+printf '%s\n' 8 8 8 8 14 14 14 14 49 49 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 56 8 8 8 8 14 14 14 14 49 49 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 56 8 8 8 8 14 14 14 14 49 49 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 4 8 8 8 8 14 14 14 14 49 49 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 8 14 49 49 8 14 10 8 8 8 8 14 14 14 14 49 49 49 49 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 56 8 8 8 8 14 14 14 14 49 49 49 49 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8 14 56 > "$work/expected-workload-shift"
+run_guest "$work" "$work/workload-shift-test.atto" > "$work/actual-workload-shift"
+diff -u "$work/expected-workload-shift" "$work/actual-workload-shift"
+echo "EXECUTED_JVM workload shift outputs=390 block_hits=56,56,4,10,56,56"
+
 # Structured child owner with private handle, cancellation before publication,
 # normal retirement and no physical release based on logical completion.
 printf '%s\n' 'import module spawn_lifecycle from "./spawn_lifecycle.atto";' 'import module settlement_table from "./settlement_table.atto";' > "$work/settlement-owner-test.atto"

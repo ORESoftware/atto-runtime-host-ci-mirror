@@ -43,3 +43,9 @@ jobs:
           printf '%s\n' unsat unsat unsat unsat unsat unsat unsat unsat sat sat > "$RUNNER_TEMP/signal.expected"
           diff -u "$RUNNER_TEMP/signal.expected" "$RUNNER_TEMP/signal.actual"
           echo "SIGNAL_ABSTRACT_MODEL_EXECUTED 8 UNSAT 2 SAT"
+
+          git hash-object proofs/reward.smt2 src/reward.atto tests/reward.atto
+          z3 -T:30 proofs/reward.smt2 | tee "$RUNNER_TEMP/reward.actual"
+          printf '%s\n' unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat sat sat sat sat > "$RUNNER_TEMP/reward.expected"
+          diff -u "$RUNNER_TEMP/reward.expected" "$RUNNER_TEMP/reward.actual"
+          echo "REWARD_ABSTRACT_MODEL_EXECUTED 11 UNSAT 4 SAT"

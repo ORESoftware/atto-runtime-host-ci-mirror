@@ -1,0 +1,39 @@
+// Fixed-point integer scores: 0..256, reward delta -16..16.
+// This is a bounded heuristic bandit policy, not a convergence guarantee.
+// The trusted owner supplies a reward for the action it actually completed.
+pub fnc reward_update(int score, int reward): int {
+    if score < 0 then return -1; fi
+    if score > 256 then return -1; fi
+    if reward < -16 then return -1; fi
+    if reward > 16 then return -1; fi
+    val next: int = score + reward;
+    if next < 0 then return 0; fi
+    if next > 256 then return 256; fi
+    return next;
+}
+
+// Phase 0,1,2 explores all three roles; 3..15 exploits.
+// Ties select the smallest role ID; caller advances phase on completed work.
+pub fnc reward_select(int generalist, int analyst, int observer, int phase): int {
+    if generalist < 0 then return -1; fi
+    if generalist > 256 then return -1; fi
+    if analyst < 0 then return -1; fi
+    if analyst > 256 then return -1; fi
+    if observer < 0 then return -1; fi
+    if observer > 256 then return -1; fi
+    if phase < 0 then return -1; fi
+    if phase > 15 then return -1; fi
+    if phase < 3 then return phase; fi
+    if generalist >= analyst then
+        if generalist >= observer then return 0; fi
+    fi
+    if analyst >= observer then return 1; fi
+    return 2;
+}
+
+pub fnc reward_next_phase(int phase): int {
+    if phase < 0 then return -1; fi
+    if phase > 15 then return -1; fi
+    if phase == 15 then return 0; fi
+    return phase + 1;
+}
