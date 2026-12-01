@@ -1,0 +1,76 @@
+// Conway B3/S23 on a fixed 4x4 periodic grid. Bit 4*y+x is cell (x,y).
+// Scalar-only reference: no dynamic dimensions or in-place updates.
+fnc life_weight(int index): int {
+    if index == 0 then return 1; fi
+    return 2 * life_weight(index - 1);
+}
+
+fnc life_strip(int word, int weight): int {
+    if weight > word then return word; fi
+    val rest: int = life_strip(word, weight * 2);
+    if rest >= weight then return rest - weight; fi
+    return rest;
+}
+
+fnc life_bit(int word, int x, int y): int {
+    val weight: int = life_weight(4 * y + x);
+    if life_strip(word, 2 * weight) >= weight then return 1; fi
+    return 0;
+}
+
+fnc life_previous(int i): int {
+    if i == 0 then return 3; fi
+    return i - 1;
+}
+
+fnc life_following(int i): int {
+    if i == 3 then return 0; fi
+    return i + 1;
+}
+
+fnc life_count(int word, int x, int y): int {
+    val l: int = life_previous(x);
+    val r: int = life_following(x);
+    val u: int = life_previous(y);
+    val d: int = life_following(y);
+    return life_bit(word, l, u) + life_bit(word, x, u) + life_bit(word, r, u)
+        + life_bit(word, l, y) + life_bit(word, r, y)
+        + life_bit(word, l, d) + life_bit(word, x, d) + life_bit(word, r, d);
+}
+
+fnc life_next(int word, int x, int y): int {
+    val count: int = life_count(word, x, y);
+    if count == 3 then return life_weight(4 * y + x); fi
+    if count == 2 then
+        if life_bit(word, x, y) == 1 then return life_weight(4 * y + x); fi
+    fi
+    return 0;
+}
+
+fnc life_cells(int word, int x, int y): int {
+    val cell: int = life_next(word, x, y);
+    if x == 3 then
+        if y == 3 then return cell; fi
+        return cell + life_cells(word, 0, y + 1);
+    fi
+    return cell + life_cells(word, x + 1, y);
+}
+
+pub fnc life_step(int word): int {
+    if word < 0 then return -1; fi
+    if word > 65535 then return -1; fi
+    return life_cells(word, 0, 0);
+}
+
+fnc life_run_valid(int word, int generations): int {
+    if generations == 0 then return word; fi
+    return life_run_valid(life_step(word), generations - 1);
+}
+
+pub fnc life_run(int word, int generations): int {
+    if word < 0 then return -1; fi
+    if word > 65535 then return -1; fi
+    if generations < 0 then return -1; fi
+    if generations > 64 then return -1; fi
+    return life_run_valid(word, generations);
+}
