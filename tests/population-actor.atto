@@ -1,0 +1,27 @@
+pub async routine main(): void {
+    val ledger = spawn PopulationLedger();
+    await ledger.get_ready();
+    ledger.send(-1);
+    ledger.send(0);
+    ledger.send(0);
+    ledger.send(4);
+    ledger.send(-1);
+    ledger.send(5);
+    ledger.send(5);
+    ledger.send(11);
+    ledger.send(-1);
+    ledger.send(12);
+    ledger.send(14);
+    ledger.send(18);
+    ledger.send(-3);
+    ledger.send(262144);
+    ledger.send(-1);
+    ledger.send(-2);
+    for (let i = 0; i < 15; i = i + 1) {
+        val result = (await ledger.outputs.next()).value.unwrap();
+        stdio.stdout.write(result.value);
+        stdio.stdout.write("\n");
+    }
+    await ledger.get_done();
+    return;
+}

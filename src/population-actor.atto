@@ -1,0 +1,38 @@
+import module population from "./population.atto";
+
+// Serialized owner of the accounting snapshot. This actor does not spawn children.
+// Request 4*expected_epoch + (op-1), op=1..4; -1 reads snapshot; -2 closes.
+pub define actor PopulationLedger as
+    let int snapshot;
+
+    on_start(): void {
+        self.snapshot = 0;
+        return;
+    }
+
+    receive(ActorMail<int> mail): void {
+        if mail.value == -2 then
+            self.end();
+            return;
+        fi
+        if mail.value == -1 then
+            self.send(self.snapshot);
+            return;
+        fi
+        if mail.value < 0 then
+            self.send(-1);
+            return;
+        fi
+        if mail.value >= 262144 then
+            self.send(-1);
+            return;
+        fi
+        // The packed epoch fits the same 16-bit domain as the ledger.
+        val epoch: int = population.ledger_epoch(mail.value * 64);
+        val op: int = mail.value - 4 * epoch + 1;
+        val candidate: int = population.ledger_prepare(self.snapshot, epoch, op);
+        if candidate >= 0 then self.snapshot = candidate; fi
+        self.send(candidate);
+        return;
+    }
+end
