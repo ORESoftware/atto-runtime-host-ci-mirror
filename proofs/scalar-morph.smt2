@@ -47,3 +47,24 @@
 (push) (assert accepted) (assert (= r 0)) (assert (= t 2)) (check-sat) (pop)
 (push) (assert accepted) (assert (= r 1)) (assert (= t 0)) (check-sat) (pop)
 (push) (assert accepted) (assert (= r 2)) (assert (= t 0)) (check-sat) (pop)
+
+; A successful specialization can be reversed if a second epoch is available
+; and the caller supplies all other required guards.
+(define-fun inverse ((role Int) (payload Int)) Int
+  (ite (= role 1) (div payload 2) (- payload 1)))
+(push) (assert accepted) (assert (= r 0)) (assert (< e 65534))
+(assert (or (not (valid (+ nextE 1) 0 (inverse nextR nextP)))
+            (distinct (inverse nextR nextP) p))) (check-sat) (pop)
+; Specialization after epoch 65534 is legal but leaves no reverse epoch.
+(push) (assert accepted) (assert (= r 0)) (assert (= e 65534))
+(assert (distinct nextE 65535)) (check-sat) (pop)
+; A retained capability can remain unchanged through a reverse transition.
+(push) (assert accepted) (assert (= r 0)) (assert (= keep c))
+(assert (distinct nextC c)) (check-sat) (pop)
+; A dropped capability cannot be reintroduced by the inverse operation.
+(push) (assert accepted) (assert c) (assert (not keep))
+(assert nextC) (check-sat) (pop)
+; Both inverse directions and the exhaustion boundary are reachable.
+(push) (assert accepted) (assert (= r 0)) (assert (= t 1)) (assert (= p 511)) (assert (= e 65533)) (check-sat) (pop)
+(push) (assert accepted) (assert (= r 0)) (assert (= t 2)) (assert (= p 1022)) (assert (= e 65533)) (check-sat) (pop)
+(push) (assert accepted) (assert (= r 0)) (assert (= e 65534)) (check-sat) (pop)
