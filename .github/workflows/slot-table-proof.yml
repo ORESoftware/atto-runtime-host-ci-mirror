@@ -1,4 +1,4 @@
-name: Population table store isolation SMT
+name: Global population table abstract SMT
 on:
   pull_request:
   workflow_dispatch:
@@ -13,17 +13,17 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - name: Replay table isolation obligations
+      - name: Replay global table frame and induction obligations
         env:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           git rev-parse 'HEAD^{tree}'
-          git hash-object proofs/slot-table.smt2 src/slot_table.atto tests/slot-table.atto
+          git hash-object proofs/slot-table.smt2 src/slot_table.atto src/childslot.atto
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends z3
           z3 -T:30 proofs/slot-table.smt2 | tee "$RUNNER_TEMP/actual"
-          printf '%s\n' unsat unsat unsat unsat unsat sat sat > "$RUNNER_TEMP/expected"
+          printf '%s\n' unsat unsat unsat unsat unsat unsat unsat unsat sat sat sat > "$RUNNER_TEMP/expected"
           diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/actual"
-          echo 'SLOT_TABLE_ABSTRACT_MODEL_EXECUTED 5 UNSAT 2 SAT'
+          echo 'SLOT_TABLE_ABSTRACT_MODEL_EXECUTED 8 UNSAT 3 SAT'

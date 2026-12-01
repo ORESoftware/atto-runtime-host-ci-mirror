@@ -65,22 +65,21 @@ sha256sum "$work/signal.atto" "$work/childslot.atto" "$work/signal-guest.atto"
 run_guest "$work" "$work/signal-guest.atto"
 echo "EXECUTED_JVM signal matrix=1728"
 
-cp src/slot_table.atto "$work/"
-cp tests/slot-table.atto "$work/slot-table-guest.atto"
-sha256sum "$work/slot_table.atto" "$work/slot-table-guest.atto" "$work/childslot.atto"
-run_guest "$work" "$work/slot-table-guest.atto"
-echo "EXECUTED_JVM fixed 64-slot table lifecycle exit=0"
-
 cp tests/childslot-matrix.atto "$work/childslot-matrix-guest.atto"
 sha256sum "$work/childslot.atto" "$work/childslot-matrix-guest.atto"
 run_guest "$work" "$work/childslot-matrix-guest.atto"
 echo "EXECUTED_JVM childslot matrix cases=840"
-
 cp src/childpair.atto "$work/"
 cp tests/childpair.atto "$work/childpair-guest.atto"
 sha256sum "$work/childpair.atto" "$work/childslot.atto" "$work/childpair-guest.atto"
 run_guest "$work" "$work/childpair-guest.atto"
 echo "EXECUTED_JVM childpair exit=0"
+
+cp src/slot_table.atto "$work/"
+cp tests/slot-table.atto "$work/slot-table-guest.atto"
+sha256sum "$work/slot_table.atto" "$work/slot-table-guest.atto" "$work/childslot.atto"
+run_guest "$work" "$work/slot-table-guest.atto"
+echo "EXECUTED_JVM fixed 64-slot table lifecycle exit=0"
 
 # Full-capacity real actors; logical completion does not authorize reclamation.
 printf '%s\n' 'import module slot_table from "./slot_table.atto";' > "$work/child-capacity-test.atto"

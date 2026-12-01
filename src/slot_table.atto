@@ -20,7 +20,7 @@ define module slot_table as
 
     // Count includes reserved and retiring, not just live. No cached counter
     // that can diverge from the slot words.
-    pub fnc table_occupied(borrow Array<int> slots): int {
+    pub fnc table_occupied(borrow mut Array<int> slots): int {
         if slots.size != 64 then return -6; fi
         let count: int = 0;
         for (let i = 0; i < 64; i = i + 1) {

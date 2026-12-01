@@ -265,7 +265,7 @@ pub async routine main(): void {
     val child63 = spawn AutoMorphCell();
     await child63.get_ready();
     capacity_trace(slot_table.table_apply(rt mut borrow slots, 63, 1, 2, true));
-    capacity_trace(slot_table.table_occupied(rt borrow slots));
+    capacity_trace(slot_table.table_occupied(rt mut borrow slots));
     capacity_trace(slot_table.table_apply(rt mut borrow slots, 64, 0, 1, false));
     capacity_trace(slot_table.table_apply(rt mut borrow slots, 0, 1, 1, false));
     child0.send(-1);
@@ -716,7 +716,7 @@ pub async routine main(): void {
     capacity_trace(slot_table.table_apply(rt mut borrow slots, 62, 1, 5, false));
     await child63.get_done();
     capacity_trace(slot_table.table_apply(rt mut borrow slots, 63, 1, 5, false));
-    capacity_trace(slot_table.table_occupied(rt borrow slots));
+    capacity_trace(slot_table.table_occupied(rt mut borrow slots));
     capacity_trace(slot_table.table_apply(rt mut borrow slots, 0, 0, 5, true));
     capacity_trace(slot_table.table_apply(rt mut borrow slots, 63, 1, 1, false));
     return;
