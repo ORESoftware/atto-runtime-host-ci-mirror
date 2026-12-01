@@ -45,6 +45,14 @@ define module morph as
         return word;
     }
 
+    // Reject noncanonical role/payload words before decoding external state.
+    pub fnc morph_valid(int snapshot): bool {
+        if snapshot < 0 then return false; fi
+        if snapshot >= 536870912 then return false; fi
+        return morph_snapshot(morph_epoch(snapshot), morph_role(snapshot),
+            morph_payload(snapshot), morph_can_emit(snapshot)) == snapshot;
+    }
+
     // Produces a complete replacement snapshot or a negative rejection code.
     // The caller owns the actor and commits only a successful result.
     pub fnc morph_prepare(
@@ -52,13 +60,11 @@ define module morph as
         int target_role, bool authorized, bool borrowed, bool suspended,
         int budget, bool retain_emit
     ): int {
-        if snapshot < 0 then return -1; fi
-        if snapshot >= 536870912 then return -1; fi
+        if morph_valid(snapshot) == false then return -1; fi
         val epoch = morph_epoch(snapshot);
         val role = morph_role(snapshot);
         val payload = morph_payload(snapshot);
         val can_emit = morph_can_emit(snapshot);
-        if morph_snapshot(epoch, role, payload, can_emit) != snapshot then return -1; fi
         if actor_id <= 0 then return -2; fi
         if actor_id != requested_actor_id then return -2; fi
         if authorized == false then return -3; fi

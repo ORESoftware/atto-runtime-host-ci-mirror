@@ -33,7 +33,7 @@ Set `ATTO_JAVA` to the [Java/GraalVM AttoLang launcher](https://github.com/atto-
 
 ```sh
 work=$(mktemp -d)
-git -C ../atto-morph show 8a14c76295ad765dcb4b1b26a5f16a077ebf3c96:src/morph.atto > "$work/morph.atto"
+git -C ../atto-morph show 4495f7e0b6616d064a0027bbc3b962f57330f203:src/morph.atto > "$work/morph.atto"
 cp src/policy.atto "$work/"
 cp tests/policy.atto "$work/policy-test.atto"
 cat src/cell.atto tests/cell.atto > "$work/cell-test.atto"
@@ -85,3 +85,7 @@ The public policy functions reject noncanonical snapshots, out-of-domain observa
 ### Population formal model
 
 `z3 -T:30 proofs/population.smt2` must return ten UNSAT counterexample results and five SAT controls. The abstract model covers inductive validity, occupied capacity, operation-specific conservation, epoch progress, stale requests, publication after rejection, and terminal reservation headroom. It models a serialized ledger over mathematical integers; it is not a refinement proof of the Atto implementation, a per-child authentication proof, or a proof of actual runtime allocation/reclamation. The independent Atto guest suite is still required.
+
+## Canonical morph dependency
+
+The vendored module matches AttoMorph source blob `c852af5f41b26d350d90cfcc70a33cdbdd855d5f` at commit `4495f7e0b6616d064a0027bbc3b962f57330f203`. JVM qualification verifies the blob. Policy admission delegates to upstream `morph_valid`.

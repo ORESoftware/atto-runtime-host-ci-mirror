@@ -6,7 +6,7 @@ trap 'rm -rf -- "$work"' EXIT
 run_guest() {
   timeout 180 java -cp "$ATTO_JAVA_CP" dev.oreslang.launcher.OresMain --allow-import="$1" "$2"
 }
-test "$(git hash-object vendor/morph.atto)" = 762a8a59769fb75571e017f5ffbba7d0bde184b7
+test "$(git hash-object vendor/morph.atto)" = c852af5f41b26d350d90cfcc70a33cdbdd855d5f
 cp vendor/morph.atto "$work/morph.atto"
 cp src/policy.atto "$work/"
 for test in policy autonomous-policy; do
