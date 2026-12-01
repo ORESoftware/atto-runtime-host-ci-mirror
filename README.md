@@ -62,3 +62,7 @@ The v0 handoff reports **983,040** transition cases per build, with **216 accept
 ```
 
 This guest describes 2,048 payload/capability input combinations; it is not an executed test receipt or a proof of the full actor runtime.
+
+## Formal scalar transition contract
+
+Run `z3 -T:30 proofs/scalar-morph.smt2`. Expected: six UNSAT counterexample queries (canonicality, epoch advancement, stale replay, capability non-escalation, rejection publication, and declared role graph), then four SAT edge witnesses. The model uses unbounded mathematical integers constrained to the scalar domains; the existing guest tests separately exercise the implementation. Rejection atomicity is by construction of the abstract publication function. This is not refinement verification, a proof of machine arithmetic, concurrent ownership, actual authorization enforcement, or native AOT.
