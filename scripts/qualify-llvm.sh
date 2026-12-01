@@ -7,8 +7,10 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 sha256sum "$ORESLANG_LLVMC" "$ORES_NO_GC_IR_AUDIT"
 clang --version
-for test in ring run; do
-  cat src/ring.atto "tests/$test.atto" > "$work/$test.atto"
+for test in ring run life; do
+  source=src/ring.atto
+  if [[ "$test" == life ]]; then source=src/life.atto; fi
+  cat "$source" "tests/$test.atto" > "$work/$test.atto"
   sha256sum "$work/$test.atto"
   for opt in 0 2; do
     output="$work/$test-O$opt"
