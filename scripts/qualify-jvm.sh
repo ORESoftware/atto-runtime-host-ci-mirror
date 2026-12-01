@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${ATTO_JAVA_CP:?Set classpath to built pinned Atto Java compiler}"
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+run_guest() {
+  timeout 180 java -cp "$ATTO_JAVA_CP" dev.oreslang.launcher.OresMain --allow-import="$1" "$2"
+}
+test "$(git hash-object vendor/morph.atto)" = 762a8a59769fb75571e017f5ffbba7d0bde184b7
+cp vendor/morph.atto "$work/morph.atto"
+cp src/policy.atto "$work/"
+for test in policy autonomous-policy; do
+  cp "tests/$test.atto" "$work/$test.atto"
+  sha256sum "$work/$test.atto" "$work/policy.atto" "$work/morph.atto"
+  run_guest "$work" "$work/$test.atto"
+  echo "EXECUTED_JVM $test exit=0"
+done
+cat src/cell.atto tests/cell.atto > "$work/cell-test.atto"
+cat src/autonomous.atto tests/autonomous-actor.atto > "$work/auto-test.atto"
+printf '%s\n' 0 1 1 0 2 -8 2 1 0 1 1 2 3 1 0 2 3 > "$work/expected-cell"
+printf '%s\n' 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 0 0 0 0 0 0 0 0 2 3 > "$work/expected-auto"
+for test in cell auto; do
+  sha256sum "$work/$test-test.atto"
+  run_guest "$work" "$work/$test-test.atto" > "$work/actual"
+  diff -u "$work/expected-$test" "$work/actual"
+  echo "EXECUTED_JVM $test actor trace"
+done
