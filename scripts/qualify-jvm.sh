@@ -51,3 +51,9 @@ printf '%s\n' 5 5 6 6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 2 7 -5 -3 4 9 -2 10 0 2 8 4 
 run_guest "$work" "$work/child-lifecycle-test.atto" > "$work/actual-child-lifecycle"
 diff -u "$work/expected-child-lifecycle" "$work/actual-child-lifecycle"
 echo "EXECUTED_JVM child lifecycle outputs=31"
+
+cp src/slot_table.atto "$work/"
+cp tests/slot-table.atto "$work/slot-table-guest.atto"
+sha256sum "$work/slot_table.atto" "$work/slot-table-guest.atto" "$work/childslot.atto"
+run_guest "$work" "$work/slot-table-guest.atto"
+echo "EXECUTED_JVM fixed 64-slot table lifecycle exit=0"

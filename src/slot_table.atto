@@ -1,0 +1,49 @@
+import module childslot from "./childslot.atto";
+
+// Trusted, serialized owner only. Array storage is allocated at initialization;
+// this JVM candidate does not establish zero-GC or physical reclamation.
+// Every operation validates the entire fixed table before a single-slot write.
+define module slot_table as
+    fnc valid_word(int word): bool {
+        if word < 0 then return false; fi
+        if word >= 262144 then return false; fi
+        return childslot.slot_pack(childslot.slot_generation(word), childslot.slot_phase(word)) == word;
+    }
+
+    pub fnc table_new(): Array<int> {
+        let mut Array<int> slots = new Array<int>();
+        for (let i = 0; i < 64; i = i + 1) {
+            slots.add(0);
+        }
+        return slots;
+    }
+
+    // Count includes reserved and retiring, not just live. No cached counter
+    // that can diverge from the slot words.
+    pub fnc table_occupied(Array<int> slots): int {
+        if slots.size != 64 then return -6; fi
+        let count: int = 0;
+        for (let i = 0; i < 64; i = i + 1) {
+            val word: int = slots.get(i);
+            if valid_word(word) == false then return -6; fi
+            if childslot.slot_phase(word) != 0 then count = count + 1; fi
+        }
+        return count;
+    }
+
+    // The index is local to this table. A generation is correlation, not
+    // authority; only the owner may supply trusted lifecycle evidence.
+    // -6 invalid table; -7 invalid index; other codes from slot_prepare.
+    pub fnc table_apply(borrow mut Array<int> slots, int index, int expected, int op, bool confirmed): int {
+        if slots.size != 64 then return -6; fi
+        if index < 0 then return -7; fi
+        if index >= 64 then return -7; fi
+        for (let i = 0; i < 64; i = i + 1) {
+            if valid_word(slots.get(i)) == false then return -6; fi
+        }
+        val candidate: int = childslot.slot_prepare(slots.get(index), expected, op, confirmed);
+        if candidate < 0 then return candidate; fi
+        slots.set(index, candidate);
+        return candidate;
+    }
+end
