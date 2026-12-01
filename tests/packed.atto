@@ -1,0 +1,60 @@
+import module morph from "../src/morph.atto";
+
+// Independent arithmetic layout oracle over every lower 13-bit word at
+// three representative epochs, including both ends of the epoch domain.
+fnc check_word(int epoch, int role, int payload, int cap, bool even): bool {
+    val word: int = 8192 * epoch + 2048 * role + 1024 * cap + payload;
+    val emit: bool = cap == 1;
+    if morph.morph_epoch(word) != epoch then return false; fi
+    if morph.morph_role(word) != role then return false; fi
+    if morph.morph_payload(word) != payload then return false; fi
+    if morph.morph_can_emit(word) != emit then return false; fi
+    if role == 3 then
+        return morph.morph_valid(word) == false;
+    fi
+    if role == 1 then
+        if even == false then return morph.morph_valid(word) == false; fi
+    fi
+    if role == 2 then
+        if payload == 0 then return morph.morph_valid(word) == false; fi
+    fi
+    if morph.morph_valid(word) == false then return false; fi
+    return morph.morph_snapshot(epoch, role, payload, emit) == word;
+}
+
+fnc check_epoch(int epoch): bool {
+    for (let r = 0; r < 4; r = r + 1) {
+        for (let c = 0; c < 2; c = c + 1) {
+            for (let p = 0; p < 1024; p = p + 2) {
+                if check_word(epoch, r, p, c, true) == false then return false; fi
+                if check_word(epoch, r, p + 1, c, false) == false then return false; fi
+            }
+        }
+    }
+    return true;
+}
+
+// Both legal first commits must reject the other request at the old epoch.
+fnc check_contenders(int epoch, int payload): bool {
+    val initial: int = epoch * 8192 + payload;
+    val analyst: int = morph.morph_prepare_mail(initial, epoch * 4 + 1);
+    val observer: int = morph.morph_prepare_mail(initial, epoch * 4 + 2);
+    if analyst != (epoch + 1) * 8192 + 2048 + payload * 2 then return false; fi
+    if observer != (epoch + 1) * 8192 + 4096 + payload + 1 then return false; fi
+    if morph.morph_prepare_mail(analyst, epoch * 4 + 2) != -4 then return false; fi
+    if morph.morph_prepare_mail(observer, epoch * 4 + 1) != -4 then return false; fi
+    return true;
+}
+
+pub fnc main(): int {
+    if check_epoch(0) == false then return 1; fi
+    if check_epoch(65534) == false then return 2; fi
+    if check_epoch(65535) == false then return 3; fi
+    for (let p = 0; p < 512; p = p + 1) {
+        if check_contenders(0, p) == false then return 4; fi
+        if check_contenders(65534, p) == false then return 5; fi
+    }
+    if morph.morph_prepare_mail(65535 * 8192, 65535 * 4 + 1) != -5 then return 6; fi
+    if morph.morph_prepare_mail(0, 262144) != -1 then return 7; fi
+    return 0;
+}
