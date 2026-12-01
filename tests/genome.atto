@@ -1,0 +1,64 @@
+import module genome from "./genome.atto";
+fnc allowed(int p, int c): bool {
+    if p == 7 then return c >= 1 && c <= 7; fi
+    if p == 6 then return c == 2 || c == 4 || c == 6; fi
+    if p == 5 then return c == 1 || c == 4 || c == 5; fi
+    if p == 3 then return c == 1 || c == 2 || c == 3; fi
+    return p == c;
+}
+fnc compare(int g, int d, int t, int r): bool {
+    for (let p = 1; p <= 7; p = p + 1) {
+        val parent: int = genome.pack(g, p, t, r, d);
+        if genome.valid(parent) == false then return false; fi
+        for (let c = 1; c <= 7; c = c + 1) {
+            for (let dt = -1; dt <= 1; dt = dt + 1) {
+                for (let dr = -1; dr <= 1; dr = dr + 1) {
+                    val actual: int = genome.inherit(parent, c, dt, dr);
+                    let expected: int = -2;
+                    if allowed(p, c) then
+                        if g == 65535 || d == 0 then
+                            expected = -4;
+                        else
+                            if t + dt < 1 || t + dt > 8 || r + dr < 1 || r + dr > 8 then
+                                expected = -3;
+                            else
+                                expected = (g + 1) * 8192 + c * 1024 + (t + dt - 1) * 128 + (r + dr - 1) * 16 + d - 1;
+                            fi
+                        fi
+                    fi
+                    if actual != expected then return false; fi
+                    if actual >= 0 then
+                        if genome.valid(actual) == false then return false; fi
+                    fi
+                }
+            }
+        }
+    }
+    return true;
+}
+fnc matrix(int g): bool {
+    for (let d = 0; d <= 15; d = d + 15) {
+        for (let t = 1; t <= 8; t = t + 7) {
+            for (let r = 1; r <= 8; r = r + 7) {
+                if compare(g, d, t, r) == false then return false; fi
+            }
+        }
+    }
+    return compare(g, 1, 4, 4);
+}
+pub fnc main(): int {
+    if matrix(0) == false then return 1; fi
+    if matrix(1) == false then return 2; fi
+    if matrix(65534) == false then return 3; fi
+    if matrix(65535) == false then return 4; fi
+    if genome.valid(-1) || genome.valid(536870912) || genome.valid(0) then return 5; fi
+    if genome.pack(65535, 7, 8, 8, 15) != 536870911 then return 6; fi
+    val p: int = genome.pack(0, 7, 4, 4, 1);
+    if genome.inherit(p, 0, 0, 0) != -2 then return 7; fi
+    if genome.inherit(p, 8, 0, 0) != -2 then return 8; fi
+    if genome.inherit(p, 1, 2, 0) != -3 then return 9; fi
+    if genome.inherit(p, 1, 0, -2) != -3 then return 10; fi
+    if genome.inherit(p, 1, 0, 0) != genome.pack(1, 1, 4, 4, 0) then return 11; fi
+    if genome.inherit(genome.inherit(p, 1, 0, 0), 1, 0, 0) != -4 then return 12; fi
+    return 0;
+}
