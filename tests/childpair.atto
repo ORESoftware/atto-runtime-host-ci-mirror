@@ -1,0 +1,52 @@
+import module childpair from "./childpair.atto";
+import module childslot from "./childslot.atto";
+
+fnc compare(int a, int b, int index, int generation, int op, bool confirmed): bool {
+    val word: int = childpair.pair_pack(a, b);
+    val selected: int = childpair.pair_slot(word, index);
+    val expected: int = childslot.slot_prepare(selected, generation, op, confirmed);
+    val actual: int = childpair.pair_prepare(word, index, index, generation, op, confirmed);
+    if expected < 0 then return actual == expected; fi
+    if childpair.pair_valid(actual) == false then return false; fi
+    if childpair.pair_slot(actual, index) != expected then return false; fi
+    if childpair.pair_slot(actual, 1 - index) != childpair.pair_slot(word, 1 - index) then return false; fi
+    val count: int = childpair.pair_occupied(actual);
+    if count < 0 then return false; fi
+    return count <= 2;
+}
+
+pub fnc main(): int {
+    if childpair.pair_pack(1, 0) != -1 then return 1; fi
+    if childpair.pair_valid(-1) then return 2; fi
+    if childpair.pair_valid(68719476736) then return 3; fi
+    val maxword: int = childpair.pair_pack(262143, 262143);
+    if maxword != 68719476735 then return 4; fi
+    if childpair.pair_occupied(maxword) != 2 then return 5; fi
+    if childpair.pair_prepare(maxword, 0, 1, 65535, 5, true) != -6 then return 6; fi
+    if childpair.pair_prepare(maxword, 2, 2, 65535, 5, true) != -6 then return 7; fi
+    for (let pa = 0; pa < 4; pa = pa + 1) {
+        for (let pb = 0; pb < 4; pb = pb + 1) {
+            val a: int = childslot.slot_pack(1, pa);
+            val b: int = childslot.slot_pack(65535, pb);
+            for (let i = 0; i < 2; i = i + 1) {
+                let g: int = 1;
+                if i == 1 then g = 65535; fi
+                for (let op = 0; op < 7; op = op + 1) {
+                    if compare(a, b, i, g, op, true) == false then return 8; fi
+                    if compare(a, b, i, g, op, false) == false then return 9; fi
+                    if compare(a, b, i, g - 1, op, true) == false then return 10; fi
+                }
+            }
+        }
+    }
+    val first: int = childpair.pair_prepare(0, 0, 0, 0, 1, false);
+    val both: int = childpair.pair_prepare(first, 1, 1, 0, 1, false);
+    val otherfirst: int = childpair.pair_prepare(0, 1, 1, 0, 1, false);
+    if both != childpair.pair_prepare(otherfirst, 0, 0, 0, 1, false) then return 11; fi
+    if childpair.pair_occupied(both) != 2 then return 12; fi
+    if childpair.pair_prepare(both, 0, 0, 1, 1, true) != -3 then return 13; fi
+    val released: int = childpair.pair_prepare(both, 0, 0, 1, 3, true);
+    if childpair.pair_occupied(released) != 1 then return 14; fi
+    if childpair.pair_slot(released, 1) != 5 then return 15; fi
+    return 0;
+}
