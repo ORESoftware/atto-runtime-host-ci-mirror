@@ -1,0 +1,73 @@
+// Fixed-capacity scalar ledger; the caller serializes publication.
+// A reservation is a promise of one slot, not an actual actor spawn.
+define module population as
+    fnc ledger_quotient(int value, int unit): int {
+        if value < unit then return 0; fi
+        if value - unit < unit then return 1; fi
+        val units: int = 2 * ledger_quotient(value, unit * 2);
+        if value - units * unit >= unit then return units + 1; fi
+        return units;
+    }
+
+    pub fnc ledger_snapshot(int epoch, int live, bool pending): int {
+        if epoch < 0 then return -1; fi
+        if epoch > 65535 then return -1; fi
+        if live < 0 then return -1; fi
+        if live > 64 then return -1; fi
+        if pending then
+            if live == 64 then return -1; fi
+            return epoch * 256 + live * 2 + 1;
+        fi
+        return epoch * 256 + live * 2;
+    }
+
+    pub fnc ledger_epoch(int snapshot): int {
+        return ledger_quotient(snapshot, 256);
+    }
+
+    pub fnc ledger_live(int snapshot): int {
+        return ledger_quotient(snapshot - 256 * ledger_epoch(snapshot), 2);
+    }
+
+    pub fnc ledger_pending(int snapshot): bool {
+        return snapshot - 2 * ledger_quotient(snapshot, 2) == 1;
+    }
+
+    pub fnc ledger_valid(int snapshot): bool {
+        if snapshot < 0 then return false; fi
+        if snapshot >= 16777216 then return false; fi
+        return ledger_snapshot(ledger_epoch(snapshot), ledger_live(snapshot), ledger_pending(snapshot)) == snapshot;
+    }
+
+    // op 1: reserve; 2: commit child; 3: cancel reservation; 4: retire one live slot.
+    // Negative return means caller must keep the old snapshot.
+    pub fnc ledger_prepare(int snapshot, int expected_epoch, int op): int {
+        if ledger_valid(snapshot) == false then return -1; fi
+        val epoch: int = ledger_epoch(snapshot);
+        val live: int = ledger_live(snapshot);
+        val pending: bool = ledger_pending(snapshot);
+        if expected_epoch != epoch then return -2; fi
+        if epoch == 65535 then return -3; fi
+        if op == 1 then
+            if pending then return -4; fi
+            if live == 64 then return -5; fi
+            // Leave at least one epoch for commit or cancellation.
+            if epoch >= 65534 then return -3; fi
+            return ledger_snapshot(epoch + 1, live, true);
+        fi
+        if op == 2 then
+            if pending == false then return -4; fi
+            return ledger_snapshot(epoch + 1, live + 1, false);
+        fi
+        if op == 3 then
+            if pending == false then return -4; fi
+            return ledger_snapshot(epoch + 1, live, false);
+        fi
+        if op == 4 then
+            if pending then return -4; fi
+            if live == 0 then return -5; fi
+            return ledger_snapshot(epoch + 1, live - 1, false);
+        fi
+        return -1;
+    }
+end
