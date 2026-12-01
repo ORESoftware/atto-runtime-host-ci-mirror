@@ -8,4 +8,4 @@ Atto Biology explores how [AttoLang](https://github.com/atto-lang) actors can ad
 | [AttoCell](https://github.com/atto-biology/atto-cell) | How a cell can specialize in response to the workload it observes. |
 | [AttoAutomata](https://github.com/atto-biology/atto-automata) | How finite-state and cellular automata evolve under deterministic local rules. |
 
-The projects are at the bootstrap stage. The next milestone is to bring in the C++20 reference implementations and use them to establish shared AttoLang conformance fixtures.
+The projects have initial native AttoLang guest implementations. The experimental next stage is autonomous workload-driven cells, canonical morph admission, and bounded multigeneration simulation. All new implementation code in this initiative is AttoLang; shell commands are permitted for build and test orchestration. No Python implementations, dependencies, or test harnesses. See the [adaptive cells contract](../docs/adaptive-cells.md).
