@@ -1,0 +1,52 @@
+import module signal from "./signal.atto";
+import module childslot from "./childslot.atto";
+
+fnc expected(int sp, int rp, int sg, int rg, int last, int seq, int kind): int {
+    if sp != 2 then return -2; fi
+    if rp != 2 then return -2; fi
+    if sg != 1 then return -3; fi
+    if rg != 2 then return -3; fi
+    if last < 0 then return -4; fi
+    if last > 65535 then return -4; fi
+    if seq < 1 then return -4; fi
+    if seq > 65535 then return -4; fi
+    if last == 65535 then return -5; fi
+    if seq != last + 1 then return -6; fi
+    if kind != 1 then
+        if kind != 2 then return -7; fi
+    fi
+    return seq;
+}
+
+pub fnc main(): int {
+    for (let sp = 0; sp < 4; sp = sp + 1) {
+        for (let rp = 0; rp < 4; rp = rp + 1) {
+            for (let sg = 0; sg < 3; sg = sg + 1) {
+                for (let rg = 1; rg < 4; rg = rg + 1) {
+                    for (let seq = 0; seq < 3; seq = seq + 1) {
+                        for (let kind = 0; kind < 4; kind = kind + 1) {
+                            val a: int = childslot.slot_pack(1, sp);
+                            val b: int = childslot.slot_pack(2, rp);
+                            val actual: int = signal.signal_prepare(a, b, sg, rg, 0, seq, kind);
+                            if actual != expected(sp, rp, sg, rg, 0, seq, kind) then return 1; fi
+                        }
+                    }
+                }
+            }
+        }
+    }
+    val a: int = childslot.slot_pack(65535, 2);
+    val b: int = childslot.slot_pack(2, 2);
+    if signal.signal_prepare(a,b,65535,2,65534,65535,1) != 65535 then return 2; fi
+    if signal.signal_prepare(a,b,65535,2,65535,65535,1) != -5 then return 3; fi
+    if signal.signal_prepare(a,b,65535,2,1,1,1) != -6 then return 4; fi
+    if signal.signal_prepare(a,b,65535,2,1,3,1) != -6 then return 5; fi
+    if signal.signal_prepare(a,b,65534,2,0,1,1) != -3 then return 6; fi
+    if signal.signal_prepare(a,b,65535,1,0,1,1) != -3 then return 7; fi
+    if signal.signal_prepare(-1,b,65535,2,0,1,1) != -1 then return 8; fi
+    if signal.signal_prepare(a,262144,65535,2,0,1,1) != -1 then return 9; fi
+    if signal.signal_prepare(a,b,65535,2,-1,1,1) != -4 then return 10; fi
+    if signal.signal_prepare(a,b,65535,2,65536,1,1) != -4 then return 11; fi
+    if signal.signal_prepare(a,b,65535,2,65534,65536,1) != -4 then return 12; fi
+    return 0;
+}
