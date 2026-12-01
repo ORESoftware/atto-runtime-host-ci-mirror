@@ -27,4 +27,32 @@ define module policy as
         if message < 3 then return -1; fi
         return cell_specialization(snapshot, numerical, textual, message - 3);
     }
+    // One complete, disjoint eight-observation window. Two-vote margin avoids ties.
+    // An opposing majority first returns a specialist to generalist; the next
+    // window can specialize. No direct specialist-to-specialist migration.
+    pub fnc cell_auto_window(int snapshot, int numerical, int textual, int budget): int {
+        if snapshot < 0 then return -1; fi
+        if snapshot >= 536870912 then return -1; fi
+        val role = morph.morph_role(snapshot);
+        val epoch = morph.morph_epoch(snapshot);
+        if morph.morph_snapshot(epoch, role, morph.morph_payload(snapshot), morph.morph_can_emit(snapshot)) != snapshot then return -1; fi
+        if numerical < 0 then return -1; fi
+        if numerical > 8 then return -1; fi
+        if textual < 0 then return -1; fi
+        if textual > 8 then return -1; fi
+        if numerical + textual != 8 then return -1; fi
+        if budget < 0 then return -1; fi
+        let target: int = role;
+        if numerical >= textual + 2 then
+            if role == 0 then target = 1; fi
+            if role == 2 then target = 0; fi
+        fi
+        if textual >= numerical + 2 then
+            if role == 0 then target = 2; fi
+            if role == 1 then target = 0; fi
+        fi
+        if target == role then return snapshot; fi
+        return morph.morph_prepare(1, 1, snapshot, epoch, target,
+            true, false, false, budget, morph.morph_can_emit(snapshot));
+    }
 end
