@@ -1,0 +1,20 @@
+pub async routine main(): void {
+    val cell = spawn AutoMorphCell();
+    await cell.get_ready();
+    for (let i = 0; i < 8; i = i + 1) {
+        cell.send(1);
+    }
+    cell.send(-4);
+    for (let i = 0; i < 16; i = i + 1) {
+        cell.send(2);
+    }
+    cell.send(-4);
+    cell.send(-5);
+    for (let i = 0; i < 26; i = i + 1) {
+        val result = (await cell.outputs.next()).value.unwrap();
+        stdio.stdout.write(result.value);
+        stdio.stdout.write("\n");
+    }
+    await cell.get_done();
+    return;
+}
