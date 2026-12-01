@@ -77,3 +77,7 @@ The actor trace is expected to return seven zeros, role 1, epoch 1, seven role-1
 ## Scalar policy admission
 
 The public policy functions reject noncanonical snapshots, out-of-domain observation counters and negative specialization budgets before no-op shortcuts. `cell_observe` accepts only 0–255 and saturates at 255; invalid inputs return -1. Valid controller-driven actor traces are unchanged. The policy guest adds explicit invalid-input and valid no-op controls.
+
+## Bounded population reservation (experimental)
+
+`src/population.atto` models a fixed 64-slot population with at most one pending reservation. Reserve, commit, cancel and retire require the current epoch; each successful action advances it. Rejected actions preserve the published snapshot if the serialized owner commits only nonnegative results. Reserving at epoch 65534 or later is forbidden so a valid reservation always has a terminal operation available. The guest covers all 65 live-count values, replay, capacity and epoch exhaustion. This is a scalar accounting model, not actual actor creation or authenticated per-child retirement. Runtime integration must bind a reservation to one real child and release it only after confirmed termination.
