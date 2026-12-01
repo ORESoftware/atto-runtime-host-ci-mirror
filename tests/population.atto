@@ -1,7 +1,6 @@
 import module population from "./population.atto";
 
 fnc check_count(int count): bool {
-    if count == 65 then return true; fi
     val initial: int = population.ledger_snapshot(10, count, false);
     if population.ledger_valid(initial) == false then return false; fi
     val reserved: int = population.ledger_prepare(initial, 10, 1);
@@ -24,11 +23,13 @@ fnc check_count(int count): bool {
     fi
     if population.ledger_prepare(initial, 10, 2) != -4 then return false; fi
     if population.ledger_prepare(initial, 10, 3) != -4 then return false; fi
-    return check_count(count + 1);
+    return true;
 }
 
 pub fnc main(): int {
-    if check_count(0) == false then return 1; fi
+    for (let count = 0; count < 65; count = count + 1) {
+        if check_count(count) == false then return 1; fi
+    }
     if population.ledger_prepare(-1, 0, 1) != -1 then return 2; fi
     if population.ledger_prepare(129, 0, 1) != -1 then return 3; fi
     if population.ledger_prepare(16777216, 0, 1) != -1 then return 4; fi
