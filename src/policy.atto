@@ -1,0 +1,30 @@
+import module morph from "./morph.atto";
+
+define module policy as
+    pub fnc cell_observe(int count): int {
+        if count >= 255 then return 255; fi
+        return count + 1;
+    }
+
+    // Specialization is sticky until a controller requests a return to generalist.
+    pub fnc cell_specialization(int snapshot, int numerical, int textual, int budget): int {
+        if morph.morph_role(snapshot) != 0 then return snapshot; fi
+        if numerical == textual then return snapshot; fi
+        let target: int = 2;
+        if numerical > textual then target = 1; fi
+        return morph.morph_prepare(1, 1, snapshot, morph.morph_epoch(snapshot), target,
+            true, false, false, budget, false);
+    }
+
+    pub fnc cell_generalize(int snapshot): int {
+        if morph.morph_role(snapshot) == 0 then return snapshot; fi
+        return morph.morph_prepare(1, 1, snapshot, morph.morph_epoch(snapshot), 0,
+            true, false, false, 1, false);
+    }
+
+    pub fnc cell_evaluate(int snapshot, int numerical, int textual, int message): int {
+        if message == 0 then return cell_generalize(snapshot); fi
+        if message < 3 then return -1; fi
+        return cell_specialization(snapshot, numerical, textual, message - 3);
+    }
+end

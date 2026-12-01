@@ -1,0 +1,34 @@
+import module morph from "./morph.atto";
+import module policy from "./policy.atto";
+
+
+// The oracle counts numerical events separately from the two policy counters.
+fnc check_histories(int observed, int numerical, int textual, int numerical_events): bool {
+    if observed == 8 then
+        if numerical != numerical_events then return false; fi
+        if textual != 8 - numerical_events then return false; fi
+        let expected_role: int = 0;
+        if numerical_events > 4 then expected_role = 1; fi
+        if numerical_events < 4 then expected_role = 2; fi
+        val candidate: int = policy.cell_specialization(0, numerical, textual, 1);
+        if candidate < 0 then return false; fi
+        if expected_role == 0 then return candidate == 0; fi
+        if morph.morph_epoch(candidate) != 1 then return false; fi
+        return morph.morph_role(candidate) == expected_role;
+    fi
+    if check_histories(observed + 1, policy.cell_observe(numerical), textual,
+        numerical_events + 1) == false then return false; fi
+    return check_histories(observed + 1, numerical, policy.cell_observe(textual), numerical_events);
+}
+
+pub fnc main(): int {
+    if check_histories(0, 0, 0, 0) == false then return 1; fi
+    if policy.cell_observe(254) != 255 then return 2; fi
+    if policy.cell_observe(255) != 255 then return 3; fi
+    if policy.cell_specialization(0, 3, 1, 0) != -8 then return 4; fi
+    val analyst: int = policy.cell_specialization(0, 3, 1, 1);
+    if policy.cell_specialization(analyst, 3, 3, 1) != analyst then return 5; fi
+    if policy.cell_specialization(analyst, 3, 4, 1) != analyst then return 6; fi
+    if policy.cell_generalize(analyst) != morph.morph_snapshot(2, 0, 0, false) then return 7; fi
+    return 0;
+}

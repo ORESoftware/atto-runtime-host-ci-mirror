@@ -4,20 +4,44 @@ AttoCell explores adaptive computational cells built on [AttoLang](https://githu
 
 ## Status
 
-This repository contains the design and verification plan. The v0 handoff reports a separately built C++20 reference that specializes a generalist actor using a deterministic workload policy. The reference source and test receipts are pending import.
+The first AttoLang implementation consists of an [adaptive actor](src/cell.atto) and a [deterministic policy](src/policy.atto). It imports the AttoMorph transition module. One actor owns the role snapshot and both observation counters. Its mailbox serializes observation, evaluation, and reversal.
 
-## Reference behavior
+## Behavior
 
 | Workload or event | Reference behavior |
 | --- | --- |
-| Numerical observations dominate | Request analyst specialization. |
-| Textual observations dominate | Request observer specialization. |
+| Numerical observations dominate at evaluation | Request analyst specialization if the cell is a generalist. |
+| Textual observations dominate at evaluation | Request observer specialization if the cell is a generalist. |
 | Observation counts tie | Keep the current behavior. |
-| An observation counter reaches its limit | Saturate the counter. |
+| An observation counter reaches 255 | Saturate the counter. |
 | A requested morph fails | Keep the accumulated observations. |
-| A specialized cell returns to generalist | Use the reverse transition. |
+| A specialized cell receives a generalize request | Reverse the morph and keep the accumulated observations. |
 
-The v0 handoff reports that all **256** eight-observation histories over the two observation types passed per build. Learning, cell reproduction, and collective behavior remain research milestones.
+| Integer message | Action |
+| --- | --- |
+| `1`, `2` | Record a numerical or textual observation and return that counter. |
+| `3 + budget` | Evaluate specialization with the supplied nonnegative budget. Return the current role or an AttoMorph rejection code. |
+| `0` | Return to generalist and report the role. |
+| `-1`, `-2`, `-3`, `-4` | Read the role, numerical count, textual count, or epoch, respectively. |
+| `-5` | Close the actor. |
+
+Roles are `0` (generalist), `1` (analyst), and `2` (observer). A specialist stays in its role until a generalize request. The controller chooses when to evaluate the accumulated workload.
+
+## Run the AttoLang guests
+
+Set `ATTO_JAVA` to the [Java/GraalVM AttoLang launcher](https://github.com/atto-lang/atto-source.java). Use a sibling [AttoMorph checkout](https://github.com/atto-biology/atto-morph) with the tested revision available locally. Run from this repository:
+
+```sh
+work=$(mktemp -d)
+git -C ../atto-morph show 8a14c76295ad765dcb4b1b26a5f16a077ebf3c96:src/morph.atto > "$work/morph.atto"
+cp src/policy.atto "$work/"
+cp tests/policy.atto "$work/policy-test.atto"
+cat src/cell.atto tests/cell.atto > "$work/cell-test.atto"
+"$ATTO_JAVA" --allow-import="$work" "$work/policy-test.atto"
+"$ATTO_JAVA" --allow-import="$work" "$work/cell-test.atto"
+```
+
+The policy guest checks all **256** eight-observation histories and exits 0. The actor guest prints `0, 1, 1, 0, 2, -8, 2, 1, 0, 1, 1, 2, 3, 1, 0, 2, 3`, one value per line. It verifies ties, stable counters and epoch after budget rejection, and the transition from analyst through generalist to observer.
 
 ## Proposed actor contract
 
@@ -28,7 +52,6 @@ The v0 handoff reports that all **256** eight-observation histories over the two
 
 ## Milestones
 
-1. Import the reference source, tests, and receipts. Document how to build and replay the policy tests from a checkout.
-2. Implement a minimal AttoLang actor cell and verify successful specialization, reversal, and recovery after rejected morphs.
-3. Verify resource accounting for differentiation, reproduction, and deterministic multicell experiments.
-4. Qualify the same guest fixtures across the eight target AttoLang backends. Add profiler, coverage, and debugger integration as the guest implementation matures. [Conformance guidance](https://github.com/atto-biology/.github)
+1. Qualify the guest on a native AOT backend. Use typed mailbox messages as backend support becomes available.
+2. Verify resource accounting for differentiation, reproduction, and deterministic multicell experiments.
+3. Qualify the same guest fixtures across the eight target AttoLang backends and add profiler, coverage, and debugger integration. [Conformance guidance](https://github.com/atto-biology/.github)
