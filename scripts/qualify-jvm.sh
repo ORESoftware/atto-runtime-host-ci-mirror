@@ -101,3 +101,20 @@ cp tests/settlement-table.atto "$work/settlement-table-guest.atto"
 sha256sum "$work/settlement_table.atto" "$work/spawn_lifecycle.atto" "$work/settlement-table-guest.atto"
 run_guest "$work" "$work/settlement-table-guest.atto"
 echo "EXECUTED_JVM settlement-aware capacity=64 exit=0"
+
+# Same compiler, same lifecycle shape: a positive control and a real failed
+# initialization. A timeout, parse/type error, or generic nonzero exit is NOT pass.
+cp tests/startup-healthy.atto tests/startup-failure.atto "$work/"
+sha256sum "$work/startup-healthy.atto" "$work/startup-failure.atto"
+run_guest "$work" "$work/startup-healthy.atto" > "$work/healthy-startup-out"
+printf '%s' 42 > "$work/expected-startup-healthy"
+diff -u "$work/expected-startup-healthy" "$work/healthy-startup-out"
+set +e
+run_guest "$work" "$work/startup-failure.atto" > "$work/failed-startup-out" 2> "$work/failed-startup-err"
+startup_status=$?
+set -e
+test "$startup_status" = 1
+grep -Fq 'STARTUP_OBSERVER_ENTERED' "$work/failed-startup-out"
+if grep -Fq 'UNEXPECTED_READY' "$work/failed-startup-out"; then exit 1; fi
+grep -F 'terminated: FAILURE' "$work/failed-startup-err"
+echo "EXECUTED_JVM startup-failure readiness rejected; healthy control=42"

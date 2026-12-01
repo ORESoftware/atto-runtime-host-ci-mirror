@@ -1,0 +1,22 @@
+define actor HealthyCell as
+    val int required;
+    on_start(): void {
+        self.required = 42;
+        return;
+    }
+    receive(ActorMail<int> mail): void {
+        self.send(self.required);
+        self.end();
+        return;
+    }
+end
+
+pub async routine main(): void {
+    val child = spawn HealthyCell();
+    await child.get_ready();
+    child.send(1);
+    val output = (await child.outputs.next()).value.unwrap();
+    stdio.stdout.write(output.value);
+    await child.get_done();
+    return;
+}
