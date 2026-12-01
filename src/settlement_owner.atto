@@ -15,7 +15,8 @@ pub define actor SettlementChildOwner as
 
     receive(ActorMail<int> mail): void {
         if mail.value == 5 then
-            self.send(self.slot);
+            val snapshot: int = self.slot;
+            self.send(snapshot);
             return;
         fi
         if mail.value == 1 then
@@ -26,7 +27,8 @@ pub define actor SettlementChildOwner as
             fi
             await self.child.get_ready();
             self.slot = candidate;
-            self.send(self.slot);
+            val snapshot: int = self.slot;
+            self.send(snapshot);
             return;
         fi
         if mail.value == 2 then
@@ -41,7 +43,8 @@ pub define actor SettlementChildOwner as
             await self.child.get_ready();
             self.child.send(-5);
             await self.child.get_done();
-            self.send(self.slot);
+            val snapshot: int = self.slot;
+            self.send(snapshot);
             return;
         fi
         if mail.value == 3 then
@@ -54,7 +57,8 @@ pub define actor SettlementChildOwner as
             self.child.send(-5);
             await self.child.get_done();
             self.slot = spawn_lifecycle.lifecycle_prepare(self.slot, 1, 8, true, false);
-            self.send(self.slot);
+            val snapshot: int = self.slot;
+            self.send(snapshot);
             return;
         fi
         if mail.value == 4 then
@@ -64,7 +68,8 @@ pub define actor SettlementChildOwner as
             fi
             self.child.send(-1);
             val reply = (await self.child.outputs.next()).value.unwrap();
-            self.send(reply.value);
+            val role: int = reply.value;
+            self.send(role);
             return;
         fi
         if mail.value == 6 then
