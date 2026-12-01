@@ -1,0 +1,68 @@
+// Exhaust every neighborhood of interior cell (1,1). The oracle counts
+// live neighbors during construction rather than reading the implementation.
+fnc oracle_center(int word, int weight): bool {
+    if weight == 32 then return word >= 32; fi
+    if word >= weight then return oracle_center(word - weight, oracle_half(weight)); fi
+    return oracle_center(word, oracle_half(weight));
+}
+
+fnc oracle_half(int weight): int {
+    if weight == 64 then return 32; fi
+    if weight == 128 then return 64; fi
+    if weight == 256 then return 128; fi
+    if weight == 512 then return 256; fi
+    if weight == 1024 then return 512; fi
+    if weight == 2048 then return 1024; fi
+    if weight == 4096 then return 2048; fi
+    if weight == 8192 then return 4096; fi
+    if weight == 16384 then return 8192; fi
+    return 16384;
+}
+
+fnc neighborhood(int index, int weight, int word, int count, bool center): bool {
+    if index == 9 then
+        val next: int = life_step(word);
+        if next < 0 then return false; fi
+        if next > 65535 then return false; fi
+        val actual: bool = oracle_center(next, 32768);
+        if count == 3 then return actual; fi
+        if count == 2 then return actual == center; fi
+        return actual == false;
+    fi
+    val next_weight: int = neighborhood_weight(index, weight);
+    if index == 4 then
+        if neighborhood(index + 1, next_weight, word, count, false) == false then return false; fi
+        return neighborhood(index + 1, next_weight, word + weight, count, true);
+    fi
+    if neighborhood(index + 1, next_weight, word, count, center) == false then return false; fi
+    return neighborhood(index + 1, next_weight, word + weight, count + 1, center);
+}
+
+fnc neighborhood_weight(int index, int weight): int {
+    if index == 2 then return 4 * weight; fi
+    if index == 5 then return 4 * weight; fi
+    return 2 * weight;
+}
+
+pub fnc main(): int {
+    if life_step(-1) != -1 then return 1; fi
+    if life_step(65536) != -1 then return 2; fi
+    if life_step(0) != 0 then return 3; fi
+    if life_step(65535) != 0 then return 4; fi
+    if life_step(51) != 51 then return 5; fi
+    if life_step(36873) != 36873 then return 6; fi
+    if life_step(112) != 546 then return 7; fi
+    if life_step(546) != 112 then return 8; fi
+    if life_step(7) != 8226 then return 9; fi
+    if life_step(8226) != 7 then return 10; fi
+    if life_step(311) != 37709 then return 11; fi
+    if life_run(311, 2) != 1861 then return 12; fi
+    if life_run(112, 64) != 112 then return 13; fi
+    if life_run(112, 65) != -1 then return 14; fi
+    if life_run(112, -1) != -1 then return 15; fi
+    if life_run(112, 0) != 112 then return 16; fi
+    if life_run(-1, 0) != -1 then return 17; fi
+    if life_run(65536, 0) != -1 then return 18; fi
+    if neighborhood(0, 1, 0, 0, false) == false then return 19; fi
+    return 0;
+}
