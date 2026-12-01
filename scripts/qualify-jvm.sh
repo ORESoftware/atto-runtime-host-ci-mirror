@@ -6,7 +6,7 @@ trap 'rm -rf -- "$work"' EXIT
 run_guest() {
   timeout 180 java -cp "$ATTO_JAVA_CP" dev.oreslang.launcher.OresMain --allow-import="$1" "$2"
 }
-for test in morph roundtrip; do
+for test in morph roundtrip packed; do
   git hash-object src/morph.atto "tests/$test.atto"
   run_guest "$PWD" "$PWD/tests/$test.atto"
   echo "EXECUTED_JVM $test exit=0"
