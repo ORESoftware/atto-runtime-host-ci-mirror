@@ -52,3 +52,13 @@ The v0 handoff reports **983,040** transition cases per build, with **216 accept
 2. Model-check identity, ownership, capability monotonicity, and failure atomicity. Include satisfiable controls to check that the proof model admits valid transitions.
 3. Specify and test concurrent dispatch, mailbox ordering, and explicit ownership transfer.
 4. Run shared AttoLang guest fixtures across the eight target backends. [Conformance guidance](https://github.com/atto-biology/.github)
+
+## Canonical snapshot admission and round-trip guest
+
+`morph_valid(snapshot)` checks scalar snapshot canonicality (range, role, and role-specific payload constraints). `morph_prepare` uses this predicate before admitting a transition. The [round-trip guest](tests/roundtrip.atto) enumerates all 1,024 generalist payloads with both capability states, tests migration boundaries in both directions, and checks stale-epoch rejection and malformed snapshots.
+
+```sh
+"$ATTO_JAVA" --allow-import="$PWD" tests/roundtrip.atto
+```
+
+This guest describes 2,048 payload/capability input combinations; it is not an executed test receipt or a proof of the full actor runtime.

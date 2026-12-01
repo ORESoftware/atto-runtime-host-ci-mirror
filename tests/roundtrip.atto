@@ -1,0 +1,35 @@
+import module morph from "../src/morph.atto";
+
+fnc check_payload(int payload, bool emit): bool {
+    val original = morph.morph_snapshot(10, 0, payload, emit);
+    if morph.morph_valid(original) == false then return false; fi
+    val analyst = morph.morph_prepare(1, 1, original, 10, 1, true, false, false, 1, emit);
+    if payload <= 511 then
+        if analyst != morph.morph_snapshot(11, 1, payload * 2, emit) then return false; fi
+        if morph.morph_prepare(1, 1, analyst, 10, 0, true, false, false, 1, emit) != -4 then return false; fi
+        if morph.morph_prepare(1, 1, analyst, 11, 0, true, false, false, 1, emit) != morph.morph_snapshot(12, 0, payload, emit) then return false; fi
+    else
+        if analyst != -11 then return false; fi
+    fi
+    val observer = morph.morph_prepare(1, 1, original, 10, 2, true, false, false, 1, emit);
+    if payload <= 1022 then
+        if observer != morph.morph_snapshot(11, 2, payload + 1, emit) then return false; fi
+        if morph.morph_prepare(1, 1, observer, 11, 0, true, false, false, 1, emit) != morph.morph_snapshot(12, 0, payload, emit) then return false; fi
+    else
+        if observer != -11 then return false; fi
+    fi
+    return true;
+}
+
+pub fnc main(): int {
+    if morph.morph_valid(-1) then return 1; fi
+    if morph.morph_valid(536870912) then return 2; fi
+    if morph.morph_valid(6144) then return 3; fi
+    if morph.morph_valid(2049) then return 4; fi
+    if morph.morph_valid(4096) then return 5; fi
+    for (let p = 0; p < 1024; p = p + 1) {
+        if check_payload(p, false) == false then return 6; fi
+        if check_payload(p, true) == false then return 7; fi
+    }
+    return 0;
+}
