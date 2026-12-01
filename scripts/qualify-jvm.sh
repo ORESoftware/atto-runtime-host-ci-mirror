@@ -58,3 +58,9 @@ printf '%s\n' 5 5 6 6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 2 7 7 2 -5 -3 > "$work/expec
 run_guest "$work" "$work/child-handle-test.atto" > "$work/actual-child-handle"
 diff -u "$work/expected-child-handle" "$work/actual-child-handle"
 echo "EXECUTED_JVM child handles outputs=25"
+
+cp src/signal.atto "$work/"
+cp tests/signal.atto "$work/signal-guest.atto"
+sha256sum "$work/signal.atto" "$work/childslot.atto" "$work/signal-guest.atto"
+run_guest "$work" "$work/signal-guest.atto"
+echo "EXECUTED_JVM signal matrix=1728"
