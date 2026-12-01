@@ -75,3 +75,12 @@ cp tests/childpair.atto "$work/childpair-guest.atto"
 sha256sum "$work/childpair.atto" "$work/childslot.atto" "$work/childpair-guest.atto"
 run_guest "$work" "$work/childpair-guest.atto"
 echo "EXECUTED_JVM childpair exit=0"
+
+# Full-capacity real actors; logical completion does not authorize reclamation.
+printf '%s\n' 'import module slot_table from "./slot_table.atto";' > "$work/child-capacity-test.atto"
+cat src/autonomous.atto tests/child-capacity.atto >> "$work/child-capacity-test.atto"
+sha256sum "$work/child-capacity-test.atto" "$work/slot_table.atto" "$work/childslot.atto" "$work/policy.atto" "$work/morph.atto"
+printf '%s\n' 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 64 -7 -3 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 -5 64 -2 -3 > "$work/expected-child-capacity"
+run_guest "$work" "$work/child-capacity-test.atto" > "$work/actual-child-capacity"
+diff -u "$work/expected-child-capacity" "$work/actual-child-capacity"
+echo "EXECUTED_JVM actual child capacity handles=64 outputs=326"
