@@ -1,0 +1,24 @@
+// Real failed initialization, matching the Java backend's pinned
+// SourceActorSpawnExecutionTest. This is a negative guest, not a recovery test.
+define actor FailingCell as
+    val int required;
+
+    on_start(): void {
+        return;
+    }
+
+    receive(ActorMail<int> mail): void {
+        self.send(999);
+        self.end();
+        return;
+    }
+end
+
+pub async routine main(): void {
+    val child = spawn FailingCell();
+    stdio.stdout.write("STARTUP_OBSERVER_ENTERED");
+    await child.get_ready();
+    stdio.stdout.write("UNEXPECTED_READY");
+    child.send(1);
+    return;
+}

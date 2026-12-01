@@ -136,3 +136,32 @@ printf '%s\n' 8 8 8 8 14 14 14 14 49 49 49 49 8 14 49 49 8 14 49 49 8 14 49 49 8
 run_guest "$work" "$work/workload-shift-test.atto" > "$work/actual-workload-shift"
 diff -u "$work/expected-workload-shift" "$work/actual-workload-shift"
 echo "EXECUTED_JVM workload shift outputs=390 block_hits=56,56,4,10,56,56"
+
+# Structured child owner with private handle, cancellation before publication,
+# normal retirement and no physical release based on logical completion.
+printf '%s\n' 'import module spawn_lifecycle from "./spawn_lifecycle.atto";' 'import module settlement_table from "./settlement_table.atto";' > "$work/settlement-owner-test.atto"
+cat src/autonomous.atto src/settlement_owner.atto tests/settlement-owner.atto >> "$work/settlement-owner-test.atto"
+sha256sum "$work/settlement-owner-test.atto" "$work/spawn_lifecycle.atto" "$work/settlement_table.atto" "$work/morph.atto" "$work/policy.atto"
+printf '%s\n' 0 10 1 10 13 11 13 11 -3 0 12 13 13 -6 -6 2 2 > "$work/expected-settlement-owner"
+run_guest "$work" "$work/settlement-owner-test.atto" > "$work/actual-settlement-owner"
+diff -u "$work/expected-settlement-owner" "$work/actual-settlement-owner"
+echo "EXECUTED_JVM private child owners=2 outputs=17"
+
+# Same compiler, same lifecycle shape: a positive control and a real failed
+# initialization. A timeout, parse/type error, or generic nonzero exit is NOT pass.
+cp tests/startup-healthy.atto tests/startup-failure.atto "$work/"
+sha256sum "$work/startup-healthy.atto" "$work/startup-failure.atto"
+run_guest "$work" "$work/startup-healthy.atto" > "$work/healthy-startup-out"
+printf '%s' 42 > "$work/expected-startup-healthy"
+diff -u "$work/expected-startup-healthy" "$work/healthy-startup-out"
+set +e
+run_guest "$work" "$work/startup-failure.atto" > "$work/failed-startup-out" 2> "$work/failed-startup-err"
+startup_status=$?
+set -e
+printf 'startup negative exit=%s\n' "$startup_status"
+cat "$work/failed-startup-out" "$work/failed-startup-err"
+test "$startup_status" = 1
+grep -Fq 'STARTUP_OBSERVER_ENTERED' "$work/failed-startup-out"
+if grep -Fq 'UNEXPECTED_READY' "$work/failed-startup-out"; then exit 1; fi
+grep -F 'terminated: FAILURE' "$work/failed-startup-err"
+echo "EXECUTED_JVM startup-failure readiness rejected; healthy control=42"
