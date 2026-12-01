@@ -1,0 +1,63 @@
+// Trusted routine holds actual child handles; no guest mail can confirm a
+// lifecycle transition. This is a normal-path two-slot fixture, not a
+// production supervisor, spawn-failure handler, or reclamation proof.
+fnc lifecycle_trace(int value): void {
+    stdio.stdout.write(value);
+    stdio.stdout.write("\n");
+    return;
+}
+
+pub async routine main(): void {
+    val a_reserved: int = childslot.slot_prepare(0, 0, 1, false);
+    val b_reserved: int = childslot.slot_prepare(0, 0, 1, false);
+    lifecycle_trace(a_reserved);
+    lifecycle_trace(b_reserved);
+    val a = spawn AutoMorphCell();
+    val b = spawn AutoMorphCell();
+    await a.get_ready();
+    await b.get_ready();
+    val a_live: int = childslot.slot_prepare(a_reserved, 1, 2, true);
+    val b_live: int = childslot.slot_prepare(b_reserved, 1, 2, true);
+    lifecycle_trace(a_live);
+    lifecycle_trace(b_live);
+    for (let i = 0; i < 8; i = i + 1) {
+        a.send(1);
+        b.send(2);
+    }
+    for (let i = 0; i < 8; i = i + 1) {
+        val ar = (await a.outputs.next()).value.unwrap();
+        val br = (await b.outputs.next()).value.unwrap();
+        lifecycle_trace(ar.value);
+        lifecycle_trace(br.value);
+    }
+    val a_retiring: int = childslot.slot_prepare(a_live, 1, 4, false);
+    lifecycle_trace(a_retiring);
+    lifecycle_trace(childslot.slot_prepare(a_retiring, 1, 5, false));
+    lifecycle_trace(childslot.slot_prepare(a_retiring, 1, 1, false));
+    a.send(-5);
+    await a.get_done();
+    val a_free: int = childslot.slot_prepare(a_retiring, 1, 5, true);
+    lifecycle_trace(a_free);
+    val a_reused: int = childslot.slot_prepare(a_free, 1, 1, false);
+    lifecycle_trace(a_reused);
+    lifecycle_trace(childslot.slot_prepare(a_reused, 1, 3, true));
+    val replacement = spawn AutoMorphCell();
+    await replacement.get_ready();
+    val replacement_live: int = childslot.slot_prepare(a_reused, 2, 2, true);
+    lifecycle_trace(replacement_live);
+    replacement.send(-1);
+    val rr = (await replacement.outputs.next()).value.unwrap();
+    lifecycle_trace(rr.value);
+    b.send(-1);
+    val br = (await b.outputs.next()).value.unwrap();
+    lifecycle_trace(br.value);
+    val replacement_retiring: int = childslot.slot_prepare(replacement_live, 2, 4, false);
+    val b_retiring: int = childslot.slot_prepare(b_live, 1, 4, false);
+    replacement.send(-5);
+    b.send(-5);
+    await replacement.get_done();
+    await b.get_done();
+    lifecycle_trace(childslot.slot_prepare(replacement_retiring, 2, 5, true));
+    lifecycle_trace(childslot.slot_prepare(b_retiring, 1, 5, true));
+    return;
+}
