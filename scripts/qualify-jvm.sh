@@ -101,3 +101,13 @@ cp tests/settlement-table.atto "$work/settlement-table-guest.atto"
 sha256sum "$work/settlement_table.atto" "$work/spawn_lifecycle.atto" "$work/settlement-table-guest.atto"
 run_guest "$work" "$work/settlement-table-guest.atto"
 echo "EXECUTED_JVM settlement-aware capacity=64 exit=0"
+
+# Structured child owner with private handle, cancellation before publication,
+# normal retirement and no physical release based on logical completion.
+printf '%s\n' 'import module spawn_lifecycle from "./spawn_lifecycle.atto";' 'import module settlement_table from "./settlement_table.atto";' > "$work/settlement-owner-test.atto"
+cat src/autonomous.atto src/settlement_owner.atto tests/settlement-owner.atto >> "$work/settlement-owner-test.atto"
+sha256sum "$work/settlement-owner-test.atto" "$work/spawn_lifecycle.atto" "$work/settlement_table.atto" "$work/morph.atto" "$work/policy.atto"
+printf '%s\n' 0 10 1 10 13 11 13 11 -3 0 12 13 13 -6 -6 2 2 > "$work/expected-settlement-owner"
+run_guest "$work" "$work/settlement-owner-test.atto" > "$work/actual-settlement-owner"
+diff -u "$work/expected-settlement-owner" "$work/actual-settlement-owner"
+echo "EXECUTED_JVM private child owners=2 outputs=17"

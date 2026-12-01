@@ -1,0 +1,81 @@
+// One structured owner per reserved child incarnation.
+// The supervisor must reserve before spawning the owner. No external message
+// supplies a trusted/settled boolean. The private ref produces readiness and
+// logical completion observations. Physical release is intentionally absent.
+// Commands: 1 publish readiness, 2 cancel before publication, 3 retire,
+// 4 query child's role, 5 inspect phase, 6 end owner once settling.
+pub define actor SettlementChildOwner as
+    val ActorRef<AutoMorphCell> child = spawn AutoMorphCell();
+    let int slot;
+
+    on_start(): void {
+        self.slot = 10;
+        return;
+    }
+
+    receive(ActorMail<int> mail): void {
+        if mail.value == 5 then
+            self.send(self.slot);
+            return;
+        fi
+        if mail.value == 1 then
+            val candidate: int = spawn_lifecycle.lifecycle_prepare(self.slot, 1, 4, true, false);
+            if candidate < 0 then
+                self.send(candidate);
+                return;
+            fi
+            await self.child.get_ready();
+            self.slot = candidate;
+            self.send(self.slot);
+            return;
+        fi
+        if mail.value == 2 then
+            val candidate: int = spawn_lifecycle.lifecycle_prepare(self.slot, 1, 6, false, false);
+            if candidate < 0 then
+                self.send(candidate);
+                return;
+            fi
+            // Cancellation before publication, not a claim that creation
+            // was interrupted before the runtime completed initialization.
+            self.slot = candidate;
+            await self.child.get_ready();
+            self.child.send(-5);
+            await self.child.get_done();
+            self.send(self.slot);
+            return;
+        fi
+        if mail.value == 3 then
+            val candidate: int = spawn_lifecycle.lifecycle_prepare(self.slot, 1, 7, false, false);
+            if candidate < 0 then
+                self.send(candidate);
+                return;
+            fi
+            self.slot = candidate;
+            self.child.send(-5);
+            await self.child.get_done();
+            self.slot = spawn_lifecycle.lifecycle_prepare(self.slot, 1, 8, true, false);
+            self.send(self.slot);
+            return;
+        fi
+        if mail.value == 4 then
+            if self.slot != 11 then
+                self.send(-3);
+                return;
+            fi
+            self.child.send(-1);
+            val reply = (await self.child.outputs.next()).value.unwrap();
+            self.send(reply.value);
+            return;
+        fi
+        if mail.value == 6 then
+            if self.slot != 13 then
+                self.send(-3);
+                return;
+            fi
+            self.end();
+            return;
+        fi
+        self.send(-1);
+        return;
+    }
+end

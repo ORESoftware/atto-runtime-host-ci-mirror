@@ -1,0 +1,60 @@
+pub async routine main(): void {
+    let mut Array<int> slots = settlement_table.table_new();
+    stdio.stdout.write(settlement_table.reserve(rt mut borrow slots));
+    stdio.stdout.write("\n");
+    stdio.stdout.write(settlement_table.apply(rt mut borrow slots, 0, 0, 1, 2, false, false));
+    stdio.stdout.write("\n");
+    val a = spawn SettlementChildOwner();
+    stdio.stdout.write(settlement_table.reserve(rt mut borrow slots));
+    stdio.stdout.write("\n");
+    stdio.stdout.write(settlement_table.apply(rt mut borrow slots, 1, 1, 1, 2, false, false));
+    stdio.stdout.write("\n");
+    val b = spawn SettlementChildOwner();
+    await a.get_ready();
+    await b.get_ready();
+    // A is cancelled before publication, B becomes live.
+    a.send(2);
+    b.send(1);
+    val ar = (await a.outputs.next()).value.unwrap();
+    val br = (await b.outputs.next()).value.unwrap();
+    stdio.stdout.write(ar.value);
+    stdio.stdout.write("\n");
+    stdio.stdout.write(br.value);
+    stdio.stdout.write("\n");
+    stdio.stdout.write(settlement_table.apply(rt mut borrow slots, 0, 0, 1, 6, false, false));
+    stdio.stdout.write("\n");
+    stdio.stdout.write(settlement_table.apply(rt mut borrow slots, 1, 1, 1, 4, true, false));
+    stdio.stdout.write("\n");
+    // An old publish command cannot reopen A.
+    a.send(1);
+    val late = (await a.outputs.next()).value.unwrap();
+    stdio.stdout.write(late.value);
+    stdio.stdout.write("\n");
+    // B remains independently usable.
+    b.send(4);
+    val role = (await b.outputs.next()).value.unwrap();
+    stdio.stdout.write(role.value);
+    stdio.stdout.write("\n");
+    stdio.stdout.write(settlement_table.apply(rt mut borrow slots, 1, 1, 1, 7, false, false));
+    stdio.stdout.write("\n");
+    b.send(3);
+    val retired = (await b.outputs.next()).value.unwrap();
+    stdio.stdout.write(retired.value);
+    stdio.stdout.write("\n");
+    stdio.stdout.write(settlement_table.apply(rt mut borrow slots, 1, 1, 1, 8, true, false));
+    stdio.stdout.write("\n");
+    a.send(6);
+    b.send(6);
+    await a.get_done();
+    await b.get_done();
+    // Logical completion is not a verified physical settlement receipt.
+    stdio.stdout.write(settlement_table.apply(rt mut borrow slots, 0, 0, 1, 9, true, false));
+    stdio.stdout.write("\n");
+    stdio.stdout.write(settlement_table.apply(rt mut borrow slots, 1, 1, 1, 9, true, false));
+    stdio.stdout.write("\n");
+    stdio.stdout.write(settlement_table.occupied(rt mut borrow slots));
+    stdio.stdout.write("\n");
+    stdio.stdout.write(settlement_table.reserve(rt mut borrow slots));
+    stdio.stdout.write("\n");
+    return;
+}
