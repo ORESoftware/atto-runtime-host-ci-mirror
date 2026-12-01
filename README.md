@@ -81,3 +81,7 @@ The public policy functions reject noncanonical snapshots, out-of-domain observa
 ## Bounded population reservation (experimental)
 
 `src/population.atto` models a fixed 64-slot population with at most one pending reservation. Reserve, commit, cancel and retire require the current epoch; each successful action advances it. Rejected actions preserve the published snapshot if the serialized owner commits only nonnegative results. Reserving at epoch 65534 or later is forbidden so a valid reservation always has a terminal operation available. The guest covers all 65 live-count values, replay, capacity and epoch exhaustion. This is a scalar accounting model, not actual actor creation or authenticated per-child retirement. Runtime integration must bind a reservation to one real child and release it only after confirmed termination.
+
+### Population formal model
+
+`z3 -T:30 proofs/population.smt2` must return ten UNSAT counterexample results and five SAT controls. The abstract model covers inductive validity, occupied capacity, operation-specific conservation, epoch progress, stale requests, publication after rejection, and terminal reservation headroom. It models a serialized ledger over mathematical integers; it is not a refinement proof of the Atto implementation, a per-child authentication proof, or a proof of actual runtime allocation/reclamation. The independent Atto guest suite is still required.
