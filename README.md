@@ -73,3 +73,7 @@ cat src/autonomous.atto tests/autonomous-actor.atto > "$work/autonomous-actor.at
 ```
 
 The actor trace is expected to return seven zeros, role 1, epoch 1, seven role-1 values, role 0, seven zeros, role 2, epoch 3 (26 outputs). Execution and backend parity must be independently qualified; this is not a CI receipt.
+
+## Scalar policy admission
+
+The public policy functions reject noncanonical snapshots, out-of-domain observation counters and negative specialization budgets before no-op shortcuts. `cell_observe` accepts only 0–255 and saturates at 255; invalid inputs return -1. Valid controller-driven actor traces are unchanged. The policy guest adds explicit invalid-input and valid no-op controls.

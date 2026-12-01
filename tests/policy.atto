@@ -30,5 +30,17 @@ pub fnc main(): int {
     if policy.cell_specialization(analyst, 3, 3, 1) != analyst then return 5; fi
     if policy.cell_specialization(analyst, 3, 4, 1) != analyst then return 6; fi
     if policy.cell_generalize(analyst) != morph.morph_snapshot(2, 0, 0, false) then return 7; fi
+    if policy.cell_observe(-1) != -1 then return 8; fi
+    if policy.cell_observe(256) != -1 then return 9; fi
+    if policy.cell_specialization(-1, 1, 1, 1) != -1 then return 10; fi
+    if policy.cell_specialization(6144, 1, 1, 1) != -1 then return 11; fi
+    if policy.cell_specialization(analyst, -1, 1, 1) != -1 then return 12; fi
+    if policy.cell_specialization(analyst, 1, 256, 1) != -1 then return 13; fi
+    if policy.cell_specialization(0, 1, 1, -1) != -1 then return 14; fi
+    if policy.cell_generalize(-1) != -1 then return 15; fi
+    if policy.cell_generalize(536870912) != -1 then return 16; fi
+    if policy.cell_generalize(2049) != -1 then return 17; fi
+    if policy.cell_generalize(4096) != -1 then return 18; fi
+    if policy.cell_specialization(0, 255, 255, 0) != 0 then return 19; fi
     return 0;
 }

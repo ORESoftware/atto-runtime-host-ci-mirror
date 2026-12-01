@@ -1,13 +1,28 @@
 import module morph from "./morph.atto";
 
 define module policy as
+    fnc cell_valid_snapshot(int snapshot): bool {
+        if snapshot < 0 then return false; fi
+        if snapshot >= 536870912 then return false; fi
+        return morph.morph_snapshot(morph.morph_epoch(snapshot), morph.morph_role(snapshot),
+            morph.morph_payload(snapshot), morph.morph_can_emit(snapshot)) == snapshot;
+    }
+
     pub fnc cell_observe(int count): int {
-        if count >= 255 then return 255; fi
+        if count < 0 then return -1; fi
+        if count > 255 then return -1; fi
+        if count == 255 then return 255; fi
         return count + 1;
     }
 
     // Specialization is sticky until a controller requests a return to generalist.
     pub fnc cell_specialization(int snapshot, int numerical, int textual, int budget): int {
+        if cell_valid_snapshot(snapshot) == false then return -1; fi
+        if numerical < 0 then return -1; fi
+        if numerical > 255 then return -1; fi
+        if textual < 0 then return -1; fi
+        if textual > 255 then return -1; fi
+        if budget < 0 then return -1; fi
         if morph.morph_role(snapshot) != 0 then return snapshot; fi
         if numerical == textual then return snapshot; fi
         let target: int = 2;
@@ -17,6 +32,7 @@ define module policy as
     }
 
     pub fnc cell_generalize(int snapshot): int {
+        if cell_valid_snapshot(snapshot) == false then return -1; fi
         if morph.morph_role(snapshot) == 0 then return snapshot; fi
         return morph.morph_prepare(1, 1, snapshot, morph.morph_epoch(snapshot), 0,
             true, false, false, 1, false);
@@ -31,11 +47,9 @@ define module policy as
     // An opposing majority first returns a specialist to generalist; the next
     // window can specialize. No direct specialist-to-specialist migration.
     pub fnc cell_auto_window(int snapshot, int numerical, int textual, int budget): int {
-        if snapshot < 0 then return -1; fi
-        if snapshot >= 536870912 then return -1; fi
+        if cell_valid_snapshot(snapshot) == false then return -1; fi
         val role = morph.morph_role(snapshot);
         val epoch = morph.morph_epoch(snapshot);
-        if morph.morph_snapshot(epoch, role, morph.morph_payload(snapshot), morph.morph_can_emit(snapshot)) != snapshot then return -1; fi
         if numerical < 0 then return -1; fi
         if numerical > 8 then return -1; fi
         if textual < 0 then return -1; fi
