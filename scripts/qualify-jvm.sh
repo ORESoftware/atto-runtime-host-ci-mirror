@@ -89,3 +89,9 @@ printf '%s\n' 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 6 5 
 run_guest "$work" "$work/child-capacity-test.atto" > "$work/actual-child-capacity"
 diff -u "$work/expected-child-capacity" "$work/actual-child-capacity"
 echo "EXECUTED_JVM actual child capacity handles=64 outputs=326"
+
+cp src/spawn_lifecycle.atto "$work/"
+cp tests/spawn-lifecycle.atto "$work/spawn-lifecycle-guest.atto"
+sha256sum "$work/spawn_lifecycle.atto" "$work/spawn-lifecycle-guest.atto"
+run_guest "$work" "$work/spawn-lifecycle-guest.atto"
+echo "EXECUTED_JVM spawn settlement matrix cases=4224"
