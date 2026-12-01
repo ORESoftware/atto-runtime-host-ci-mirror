@@ -23,3 +23,5 @@ jobs:
           git hash-object proofs/owner-settlement-interleavings.mjs
           node --version
           node proofs/owner-settlement-interleavings.mjs
+          git hash-object proofs/two-owner-settlement.mjs
+          node proofs/two-owner-settlement.mjs
