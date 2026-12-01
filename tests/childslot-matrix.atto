@@ -1,0 +1,59 @@
+import module childslot from "./childslot.atto";
+
+// Independent table of all legal edges; compare exact error precedence.
+fnc expected(int g, int p, int token, int op, bool evidence): int {
+    if g == 0 then
+        if p != 0 then return -1; fi
+    fi
+    if token != g then return -2; fi
+    if op < 1 then return -1; fi
+    if op > 5 then return -1; fi
+    if op == 1 then
+        if p != 0 then return -3; fi
+    fi
+    if op == 2 then
+        if p != 1 then return -3; fi
+    fi
+    if op == 3 then
+        if p != 1 then return -3; fi
+    fi
+    if op == 4 then
+        if p != 2 then return -3; fi
+    fi
+    if op == 5 then
+        if p != 3 then return -3; fi
+    fi
+    if op == 1 then
+        if g == 65535 then return -4; fi
+        return 4 * g + 5;
+    fi
+    if op == 4 then return 4 * g + 3; fi
+    if evidence == false then return -5; fi
+    if op == 2 then return 4 * g + 2; fi
+    return 4 * g;
+}
+
+fnc matrix(int g): bool {
+    for (let p = 0; p < 4; p = p + 1) {
+        for (let op = 0; op < 7; op = op + 1) {
+            for (let delta = -1; delta < 2; delta = delta + 1) {
+                for (let e = 0; e < 2; e = e + 1) {
+                    val token: int = g + delta;
+                    val evidence: bool = e == 1;
+                    val actual: int = childslot.slot_prepare(g * 4 + p, token, op, evidence);
+                    if actual != expected(g, p, token, op, evidence) then return false; fi
+                }
+            }
+        }
+    }
+    return true;
+}
+
+pub fnc main(): int {
+    if matrix(0) == false then return 1; fi
+    if matrix(1) == false then return 2; fi
+    if matrix(255) == false then return 3; fi
+    if matrix(65534) == false then return 4; fi
+    if matrix(65535) == false then return 5; fi
+    return 0;
+}
