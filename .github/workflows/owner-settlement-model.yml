@@ -25,3 +25,5 @@ jobs:
           node proofs/owner-settlement-interleavings.mjs
           git hash-object proofs/two-owner-settlement.mjs
           node proofs/two-owner-settlement.mjs
+          git hash-object proofs/host-claim-publication.mjs
+          node proofs/host-claim-publication.mjs
