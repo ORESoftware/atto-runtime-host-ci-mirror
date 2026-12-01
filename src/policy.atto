@@ -2,10 +2,7 @@ import module morph from "./morph.atto";
 
 define module policy as
     fnc cell_valid_snapshot(int snapshot): bool {
-        if snapshot < 0 then return false; fi
-        if snapshot >= 536870912 then return false; fi
-        return morph.morph_snapshot(morph.morph_epoch(snapshot), morph.morph_role(snapshot),
-            morph.morph_payload(snapshot), morph.morph_can_emit(snapshot)) == snapshot;
+        return morph.morph_valid(snapshot);
     }
 
     pub fnc cell_observe(int count): int {
