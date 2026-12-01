@@ -15,6 +15,7 @@ define module population as
         if live < 0 then return -1; fi
         if live > 64 then return -1; fi
         if pending then
+            if epoch == 65535 then return -1; fi
             if live == 64 then return -1; fi
             return epoch * 256 + live * 2 + 1;
         fi
