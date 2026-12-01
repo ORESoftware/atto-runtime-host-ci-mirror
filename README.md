@@ -4,7 +4,7 @@ AttoAutomata explores cellular automata, finite-state machines, and deterministi
 
 ## Status
 
-This repository contains the design and verification plan. The v0 handoff reports a separately built C++20 reference for the ring. The reference source and test receipts are pending import.
+The first AttoLang implementation is in [`src/ring.atto`](src/ring.atto). It exposes `ring_step(state, rule)`, which returns the next generation as a byte encoded in an `int`. Either input outside `0..255` returns `-1`. Cell 0 occupies the least significant bit, and the right neighbor of cell 7 is cell 0.
 
 ## Reference model
 
@@ -14,11 +14,23 @@ For example, under Rule 90, `00010000` advances to `00101000` in one generation.
 
 ## Reference verification
 
-The v0 handoff reports **65,536** cases per build. The test compared all 256 ring states under all 256 rule bytes against an independent Boolean implementation. This exhausts the one-step state and rule combinations for the eight-cell model.
+The [AttoLang guest test](tests/ring.atto) checks all **65,536** state/rule pairs against an independent bit-extraction and wraparound oracle. It also checks invalid arguments, both wrap directions, and a two-generation Rule 90 trace.
+
+Run from the repository root with [`atto-llvm`](https://github.com/atto-lang/atto-source.llvm) and Clang on `PATH`:
+
+```sh
+work=$(mktemp -d)
+cat src/ring.atto tests/ring.atto > "$work/ring-test.atto"
+atto-llvm "$work/ring-test.atto" -o "$work/ring-test.ll" --emit-llvm
+clang -O2 "$work/ring-test.ll" -o "$work/ring-test"
+"$work/ring-test"
+```
+
+The guest exits 0 on success. The build joins the library and test into a single source unit for the bounded LLVM compiler profile.
 
 ## Milestones
 
-1. Import the reference source, tests, and receipts. Publish canonical one-step and multi-step vectors, including wraparound cases.
+1. Publish the first guest results as canonical one-step and multi-step vectors.
 2. Specify finite-state machine transitions, grid topologies, and deterministic update schedules. Define explicit memory and step limits.
 3. Implement AttoLang guests with ahead-of-time compilation and a garbage-collector-free execution path. Compare their outputs with the shared vectors on the eight target backends.
 4. Use deterministic simulation to exercise [AttoCell](https://github.com/atto-biology/atto-cell) interactions. Use [AttoMorph](https://github.com/atto-biology/atto-morph) when simulated actors need typed behavior changes.
