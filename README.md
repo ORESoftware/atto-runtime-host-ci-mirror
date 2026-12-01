@@ -55,3 +55,21 @@ The policy guest checks all **256** eight-observation histories and exits 0. The
 1. Qualify the guest on a native AOT backend. Use typed mailbox messages as backend support becomes available.
 2. Verify resource accounting for differentiation, reproduction, and deterministic multicell experiments.
 3. Qualify the same guest fixtures across the eight target AttoLang backends and add profiler, coverage, and debugger integration. [Conformance guidance](https://github.com/atto-biology/.github)
+
+## Autonomous differentiation (experimental)
+
+The separate [AutoMorphCell actor](src/autonomous.atto) evaluates every eight accepted numerical/textual observations, without an external evaluate message. Each disjoint window has a two-vote minimum margin; ties preserve the role. An opposing majority first generalizes a specialist, and a subsequent window can specialize again. The actor retains its identity and uses the existing bounded AttoMorph preparation operation with budget 1. Each full window is consumed even after a rejected migration; the prior snapshot remains published. This is deterministic workload adaptation, not learned neural weights or runtime code generation.
+
+Messages 1 and 2 record observations and return the current role (or migration rejection on the eighth observation); -1 reads role, -4 reads epoch, -5 closes. Other messages return -1 without modifying the window. The existing AdaptiveCell protocol is unchanged.
+
+Using the temporary work directory and pinned dependency from the existing instructions:
+
+```sh
+cp src/policy.atto "$work/"
+cp tests/autonomous-policy.atto "$work/autonomous-policy.atto"
+cat src/autonomous.atto tests/autonomous-actor.atto > "$work/autonomous-actor.atto"
+"$ATTO_JAVA" --allow-import="$work" "$work/autonomous-policy.atto"
+"$ATTO_JAVA" --allow-import="$work" "$work/autonomous-actor.atto"
+```
+
+The actor trace is expected to return seven zeros, role 1, epoch 1, seven role-1 values, role 0, seven zeros, role 2, epoch 3 (26 outputs). Execution and backend parity must be independently qualified; this is not a CI receipt.

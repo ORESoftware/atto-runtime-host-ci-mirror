@@ -1,0 +1,39 @@
+import module morph from "./morph.atto";
+import module policy from "./policy.atto";
+
+fnc check_windows(int numerical): bool {
+    if numerical == 9 then return true; fi
+    val textual = 8 - numerical;
+    val actual = policy.cell_auto_window(0, numerical, textual, 1);
+    if actual < 0 then return false; fi
+    let expected: int = 0;
+    if numerical > 4 then expected = 1; fi
+    if numerical < 4 then expected = 2; fi
+    if morph.morph_role(actual) != expected then return false; fi
+    if expected == 0 then
+        if actual != 0 then return false; fi
+    else
+        if morph.morph_epoch(actual) != 1 then return false; fi
+    fi
+    return check_windows(numerical + 1);
+}
+
+pub fnc main(): int {
+    if check_windows(0) == false then return 1; fi
+    val analyst = policy.cell_auto_window(0, 8, 0, 1);
+    if policy.cell_auto_window(analyst, 4, 4, 0) != analyst then return 2; fi
+    if policy.cell_auto_window(analyst, 0, 8, 0) != -8 then return 3; fi
+    val generalist = policy.cell_auto_window(analyst, 0, 8, 1);
+    if generalist != morph.morph_snapshot(2, 0, 0, false) then return 4; fi
+    val observer = policy.cell_auto_window(generalist, 0, 8, 1);
+    if observer != morph.morph_snapshot(3, 2, 1, false) then return 5; fi
+    if policy.cell_auto_window(observer, 8, 0, 1) != morph.morph_snapshot(4, 0, 0, false) then return 6; fi
+    if policy.cell_auto_window(0, 7, 0, 1) != -1 then return 7; fi
+    if policy.cell_auto_window(0, -1, 9, 1) != -1 then return 8; fi
+    if policy.cell_auto_window(-1, 4, 4, 1) != -1 then return 9; fi
+    val cap = morph.morph_snapshot(0, 0, 4, true);
+    val retained = policy.cell_auto_window(cap, 8, 0, 1);
+    if retained != morph.morph_snapshot(1, 1, 8, true) then return 10; fi
+    if policy.cell_auto_window(morph.morph_snapshot(65535, 0, 0, false), 8, 0, 1) != -5 then return 11; fi
+    return 0;
+}
