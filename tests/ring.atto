@@ -5,7 +5,7 @@ fnc oracle_half(int word): int {
 }
 
 fnc oracle_bit(int word, int index): int {
-    val half = oracle_half(word);
+    val half: int = oracle_half(word);
     if index == 0 then return word - 2 * half; fi
     return oracle_bit(half, index - 1);
 }
@@ -16,7 +16,7 @@ fnc oracle_ring(int state, int rule, int index): int {
     let right: int = index + 1;
     if left < 0 then left = 7; fi
     if right == 8 then right = 0; fi
-    val neighborhood = 4 * oracle_bit(state, left)
+    val neighborhood: int = 4 * oracle_bit(state, left)
         + 2 * oracle_bit(state, index) + oracle_bit(state, right);
     return oracle_bit(rule, neighborhood) + 2 * oracle_ring(state, rule, index + 1);
 }
