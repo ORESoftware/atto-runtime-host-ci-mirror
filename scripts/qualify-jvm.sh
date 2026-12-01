@@ -25,3 +25,8 @@ for test in cell auto; do
   diff -u "$work/expected-$test" "$work/actual"
   echo "EXECUTED_JVM $test actor trace"
 done
+cp src/population.atto "$work/"
+cp tests/population.atto "$work/population-guest.atto"
+sha256sum "$work/population.atto" "$work/population-guest.atto"
+run_guest "$work" "$work/population-guest.atto"
+echo "EXECUTED_JVM population exit=0"
