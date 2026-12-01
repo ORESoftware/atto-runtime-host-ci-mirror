@@ -59,6 +59,12 @@ run_guest "$work" "$work/child-handle-test.atto" > "$work/actual-child-handle"
 diff -u "$work/expected-child-handle" "$work/actual-child-handle"
 echo "EXECUTED_JVM child handles outputs=25"
 
+cp src/signal.atto "$work/"
+cp tests/signal.atto "$work/signal-guest.atto"
+sha256sum "$work/signal.atto" "$work/childslot.atto" "$work/signal-guest.atto"
+run_guest "$work" "$work/signal-guest.atto"
+echo "EXECUTED_JVM signal matrix=1728"
+
 cp src/slot_table.atto "$work/"
 cp tests/slot-table.atto "$work/slot-table-guest.atto"
 sha256sum "$work/slot_table.atto" "$work/slot-table-guest.atto" "$work/childslot.atto"
