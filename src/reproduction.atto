@@ -1,0 +1,29 @@
+import module genome from "./genome.atto";
+
+// Pure preparation, NOT spawn authorization or evidence of settlement.
+// One serialized owner must commit the debit and reserve capacity atomically.
+// Credit is aggregate owner allocation; lineage depth is independent.
+// Encodes child genome and remaining credits in a nonnegative 36-bit word.
+define module reproduction as
+    pub fnc prepare(int parent, int roles, int dt, int dr, int credits, int occupied): int {
+        if credits < 0 || credits > 64 then return -5; fi
+        if occupied < 0 || occupied > 64 then return -6; fi
+        if credits == 0 then return -7; fi
+        if occupied == 64 then return -8; fi
+        val child: int = genome.inherit(parent, roles, dt, dr);
+        if child < 0 then return child; fi
+        return child * 128 + credits - 1;
+    }
+    pub fnc child(int candidate): int {
+        if candidate < 0 || candidate >= 68719476736 then return -9; fi
+        val w: int = candidate / 128;
+        if genome.valid(w) == false then return -9; fi
+        if candidate - w * 128 > 63 then return -9; fi
+        return w;
+    }
+    pub fnc remaining(int candidate): int {
+        val w: int = child(candidate);
+        if w < 0 then return w; fi
+        return candidate - w * 128;
+    }
+end
