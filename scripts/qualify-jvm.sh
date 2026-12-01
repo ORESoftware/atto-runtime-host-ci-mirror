@@ -175,3 +175,9 @@ printf '%s\n' 0 10 1 10 2 10 3 10 4 10 5 10 6 10 7 10 8 10 9 10 10 10 11 10 12 1
 run_guest "$work" "$work/structured-capacity-test.atto" > "$work/actual-structured-capacity"
 diff -u "$work/expected-structured-capacity" "$work/actual-structured-capacity"
 echo "EXECUTED_JVM structured capacity owners=64 children=64 outputs=484"
+
+cp src/genome.atto "$work/"
+cp tests/genome.atto "$work/genome-guest.atto"
+sha256sum "$work/genome.atto" "$work/genome-guest.atto"
+run_guest "$work" "$work/genome-guest.atto"
+echo "EXECUTED_JVM bounded genome matrix cases=15876"

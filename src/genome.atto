@@ -1,0 +1,41 @@
+// Immutable computational data only. Repertoire is a three-bit role mask.
+// Depth is a lineage-depth bound, NOT aggregate offspring capacity or authority.
+// No references, runtime handles, executable code or capabilities are inherited.
+define module genome as
+    pub fnc pack(int g, int roles, int threshold, int reward, int depth): int {
+        if g < 0 || g > 65535 then return -1; fi
+        if roles < 1 || roles > 7 then return -1; fi
+        if threshold < 1 || threshold > 8 then return -1; fi
+        if reward < 1 || reward > 8 then return -1; fi
+        if depth < 0 || depth > 15 then return -1; fi
+        return g * 8192 + roles * 1024 + (threshold - 1) * 128 + (reward - 1) * 16 + depth;
+    }
+    fnc generation(int w): int { return w / 8192; }
+    fnc roles_of(int w): int { return (w / 1024) - 8 * (w / 8192); }
+    fnc threshold_of(int w): int { return 1 + w / 128 - 8 * (w / 1024); }
+    fnc reward_of(int w): int { return 1 + w / 16 - 8 * (w / 128); }
+    fnc depth_of(int w): int { return w - 16 * (w / 16); }
+    pub fnc valid(int w): bool {
+        if w < 0 || w >= 536870912 then return false; fi
+        return pack(generation(w), roles_of(w), threshold_of(w), reward_of(w), depth_of(w)) == w;
+    }
+    fnc subset(int parent, int child): bool {
+        if child - 2 * (child / 2) > parent - 2 * (parent / 2) then return false; fi
+        if child / 2 - 2 * (child / 4) > parent / 2 - 2 * (parent / 4) then return false; fi
+        return child / 4 <= parent / 4;
+    }
+    // Pure candidate generation. Caller must separately authorize reproduction,
+    // reserve actual capacity, bind the child handle, and enforce resource budgets.
+    pub fnc inherit(int parent, int requested_roles, int threshold_delta, int reward_delta): int {
+        if valid(parent) == false then return -1; fi
+        if requested_roles < 1 || requested_roles > 7 then return -2; fi
+        if subset(roles_of(parent), requested_roles) == false then return -2; fi
+        if threshold_delta < -1 || threshold_delta > 1 then return -3; fi
+        if reward_delta < -1 || reward_delta > 1 then return -3; fi
+        if generation(parent) == 65535 || depth_of(parent) == 0 then return -4; fi
+        val t: int = threshold_of(parent) + threshold_delta;
+        val r: int = reward_of(parent) + reward_delta;
+        if t < 1 || t > 8 || r < 1 || r > 8 then return -3; fi
+        return pack(generation(parent) + 1, requested_roles, t, r, depth_of(parent) - 1);
+    }
+end
