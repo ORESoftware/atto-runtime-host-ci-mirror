@@ -1,0 +1,30 @@
+name: Scalar morph abstract SMT contract
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Execute model and check all ten answers
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse 'HEAD^{tree}'
+          git hash-object proofs/scalar-morph.smt2 src/morph.atto
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends z3
+          z3 -version
+          z3 -T:30 proofs/scalar-morph.smt2 | tee "$RUNNER_TEMP/morph-proof.actual"
+          printf '%s\n' unsat unsat unsat unsat unsat unsat sat sat sat sat > "$RUNNER_TEMP/morph-proof.expected"
+          diff -u "$RUNNER_TEMP/morph-proof.expected" "$RUNNER_TEMP/morph-proof.actual"
+          echo "ABSTRACT_MODEL_EXECUTED 6 counterexample queries UNSAT 4 controls SAT"
