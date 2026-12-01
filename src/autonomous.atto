@@ -1,0 +1,54 @@
+import module morph from "./morph.atto";
+import module policy from "./policy.atto";
+
+// Separate opt-in actor: the controller-driven AdaptiveCell protocol is unchanged.
+pub define actor AutoMorphCell as
+    let int snapshot;
+    let int numerical;
+    let int textual;
+
+    on_start(): void {
+        self.snapshot = 0;
+        self.numerical = 0;
+        self.textual = 0;
+        return;
+    }
+
+    receive(ActorMail<int> mail): void {
+        if mail.value == -5 then
+            self.end();
+            return;
+        fi
+        if mail.value == -1 then
+            self.send(morph.morph_role(self.snapshot));
+            return;
+        fi
+        if mail.value == -4 then
+            self.send(morph.morph_epoch(self.snapshot));
+            return;
+        fi
+        if mail.value == 1 then
+            self.numerical = self.numerical + 1;
+        else
+            if mail.value == 2 then
+                self.textual = self.textual + 1;
+            else
+                self.send(-1);
+                return;
+            fi
+        fi
+        if self.numerical + self.textual == 8 then
+            val candidate = policy.cell_auto_window(self.snapshot, self.numerical, self.textual, 1);
+            // Consume the complete observation window even if migration fails.
+            self.numerical = 0;
+            self.textual = 0;
+            if candidate < 0 then
+                self.send(candidate);
+                return;
+            fi
+            self.snapshot = candidate;
+        fi
+        self.send(morph.morph_role(self.snapshot));
+        return;
+    }
+end
