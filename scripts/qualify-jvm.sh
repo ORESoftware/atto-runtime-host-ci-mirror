@@ -51,6 +51,13 @@ printf '%s\n' 5 5 6 6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 2 7 -5 -3 4 9 -2 10 0 2 8 4 
 run_guest "$work" "$work/child-lifecycle-test.atto" > "$work/actual-child-lifecycle"
 diff -u "$work/expected-child-lifecycle" "$work/actual-child-lifecycle"
 echo "EXECUTED_JVM child lifecycle outputs=31"
+printf '%s\n' 'import module childslot from "./childslot.atto";' > "$work/child-handle-test.atto"
+cat src/autonomous.atto tests/child-handle-lifecycle.atto >> "$work/child-handle-test.atto"
+sha256sum "$work/child-handle-test.atto"
+printf '%s\n' 5 5 6 6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 2 7 7 2 -5 -3 > "$work/expected-child-handle"
+run_guest "$work" "$work/child-handle-test.atto" > "$work/actual-child-handle"
+diff -u "$work/expected-child-handle" "$work/actual-child-handle"
+echo "EXECUTED_JVM child handles outputs=25"
 
 cp src/slot_table.atto "$work/"
 cp tests/slot-table.atto "$work/slot-table-guest.atto"

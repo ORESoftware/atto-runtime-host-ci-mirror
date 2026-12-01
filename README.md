@@ -89,3 +89,7 @@ The public policy functions reject noncanonical snapshots, out-of-domain observa
 ## Canonical morph dependency
 
 The vendored module matches AttoMorph source blob `c852af5f41b26d350d90cfcc70a33cdbdd855d5f` at commit `4495f7e0b6616d064a0027bbc3b962f57330f203`. JVM qualification verifies the blob. Policy admission delegates to upstream `morph_valid`.
+
+### Real child-handle integration guest
+
+The `tests/child-handle-lifecycle.atto` guest owns two concrete AutoMorphCell handles in a trusted routine. It reserves separate logical slots, waits for readiness, drives independent workload specialization, observes logical completion of one actor while the other remains responsive, and waits for both to finish. Slots remain retiring after `get_done()`: this observation does not independently prove physical resource reclamation. The test does not claim authenticated remote events, automatic spawning by a population supervisor, or reusable physical capacity.

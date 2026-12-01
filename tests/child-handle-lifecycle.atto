@@ -1,0 +1,53 @@
+// The trusted routine owns the concrete handles. A generation is not a credential.
+// get_done is a logical completion observation, not proof of physical reclamation.
+// Therefore the retiring slot is deliberately retained after get_done.
+pub async routine main(): void {
+    val reservedA: int = childslot.slot_prepare(0, 0, 1, false);
+    val reservedB: int = childslot.slot_prepare(0, 0, 1, false);
+    stdio.stdout.write(reservedA);
+    stdio.stdout.write("\n");
+    stdio.stdout.write(reservedB);
+    stdio.stdout.write("\n");
+    val a = spawn AutoMorphCell();
+    val b = spawn AutoMorphCell();
+    await a.get_ready();
+    await b.get_ready();
+    val liveA: int = childslot.slot_prepare(reservedA, 1, 2, true);
+    val liveB: int = childslot.slot_prepare(reservedB, 1, 2, true);
+    stdio.stdout.write(liveA);
+    stdio.stdout.write("\n");
+    stdio.stdout.write(liveB);
+    stdio.stdout.write("\n");
+    for (let i = 0; i < 8; i = i + 1) {
+        a.send(1);
+        b.send(2);
+    }
+    for (let i = 0; i < 8; i = i + 1) {
+        val ar = (await a.outputs.next()).value.unwrap();
+        val br = (await b.outputs.next()).value.unwrap();
+        stdio.stdout.write(ar.value);
+        stdio.stdout.write("\n");
+        stdio.stdout.write(br.value);
+        stdio.stdout.write("\n");
+    }
+    val retiringA: int = childslot.slot_prepare(liveA, 1, 4, false);
+    val retiringB: int = childslot.slot_prepare(liveB, 1, 4, false);
+    stdio.stdout.write(retiringA);
+    stdio.stdout.write("\n");
+    stdio.stdout.write(retiringB);
+    stdio.stdout.write("\n");
+    a.send(-5);
+    await a.get_done();
+    // B must still be usable after A has completed.
+    b.send(-1);
+    val remaining = (await b.outputs.next()).value.unwrap();
+    stdio.stdout.write(remaining.value);
+    stdio.stdout.write("\n");
+    b.send(-5);
+    await b.get_done();
+    stdio.stdout.write(childslot.slot_prepare(retiringA, 1, 5, false));
+    stdio.stdout.write("\n");
+    stdio.stdout.write(childslot.slot_prepare(retiringB, 1, 1, false));
+    stdio.stdout.write("\n");
+    return;
+}
