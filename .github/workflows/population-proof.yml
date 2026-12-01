@@ -33,3 +33,8 @@ jobs:
           printf '%s\n' unsat unsat unsat unsat unsat unsat sat sat > "$RUNNER_TEMP/wire.expected"
           diff -u "$RUNNER_TEMP/wire.expected" "$RUNNER_TEMP/wire.actual"
           echo "POPULATION_WIRE_MODEL_EXECUTED 6 UNSAT 2 SAT"
+          git hash-object proofs/childslot.smt2 src/childslot.atto
+          z3 -T:30 proofs/childslot.smt2 | tee "$RUNNER_TEMP/childslot.actual"
+          printf '%s\n' unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat sat sat sat sat sat > "$RUNNER_TEMP/childslot.expected"
+          diff -u "$RUNNER_TEMP/childslot.expected" "$RUNNER_TEMP/childslot.actual"
+          echo "CHILDSLOT_ABSTRACT_MODEL_EXECUTED 10 UNSAT 5 SAT"

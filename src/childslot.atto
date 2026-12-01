@@ -1,0 +1,69 @@
+// A single trusted supervisor-owned slot. The generation is a correlation
+// value, NOT authentication. Physical spawn/retirement evidence is external.
+define module childslot as
+    pub fnc slot_pack(int generation, int phase): int {
+        if generation < 0 then return -1; fi
+        if generation > 65535 then return -1; fi
+        if phase < 0 then return -1; fi
+        if phase > 3 then return -1; fi
+        if generation == 0 then
+            if phase != 0 then return -1; fi
+        fi
+        return generation * 4 + phase;
+    }
+
+    fnc quotient4(int value, int unit): int {
+        if value < unit then return 0; fi
+        if value - unit < unit then return 1; fi
+        val units: int = 2 * quotient4(value, unit * 2);
+        if value - units * unit >= unit then return units + 1; fi
+        return units;
+    }
+
+    pub fnc slot_generation(int word): int {
+        val generation: int = quotient4(word, 4);
+        return generation;
+    }
+
+    pub fnc slot_phase(int word): int {
+        return word - 4 * slot_generation(word);
+    }
+
+    // phase 0 free, 1 reserved, 2 live, 3 retiring (still occupied).
+    // op 1 reserve, 2 confirm spawn, 3 confirm no spawn/cancel,
+    // 4 request retirement, 5 confirm physical retirement.
+    // Only the trusted owner may supply verified event evidence.
+    pub fnc slot_prepare(int word, int expected, int op, bool confirmed): int {
+        if word < 0 then return -1; fi
+        if word >= 262144 then return -1; fi
+        val g: int = slot_generation(word);
+        val p: int = slot_phase(word);
+        if slot_pack(g, p) != word then return -1; fi
+        if expected != g then return -2; fi
+        if op == 1 then
+            if p != 0 then return -3; fi
+            if g == 65535 then return -4; fi
+            return (g + 1) * 4 + 1;
+        fi
+        if op == 2 then
+            if p != 1 then return -3; fi
+            if confirmed == false then return -5; fi
+            return g * 4 + 2;
+        fi
+        if op == 3 then
+            if p != 1 then return -3; fi
+            if confirmed == false then return -5; fi
+            return g * 4;
+        fi
+        if op == 4 then
+            if p != 2 then return -3; fi
+            return g * 4 + 3;
+        fi
+        if op == 5 then
+            if p != 3 then return -3; fi
+            if confirmed == false then return -5; fi
+            return g * 4;
+        fi
+        return -1;
+    }
+end

@@ -36,3 +36,8 @@ printf '%s\n' 0 257 -2 -4 257 514 -2 768 768 1025 -2 1280 -1 -1 1280 > "$work/ex
 run_guest "$work" "$work/population-actor-test.atto" > "$work/actual-population-actor"
 diff -u "$work/expected-population-actor" "$work/actual-population-actor"
 echo "EXECUTED_JVM population actor outputs=15"
+cp src/childslot.atto "$work/"
+cp tests/childslot.atto "$work/childslot-guest.atto"
+sha256sum "$work/childslot.atto" "$work/childslot-guest.atto"
+run_guest "$work" "$work/childslot-guest.atto"
+echo "EXECUTED_JVM childslot exit=0"

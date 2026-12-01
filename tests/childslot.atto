@@ -1,0 +1,44 @@
+import module childslot from "./childslot.atto";
+
+fnc check_generation(int g): bool {
+    val free: int = childslot.slot_pack(g, 0);
+    if g == 65535 then
+        return childslot.slot_prepare(free, g, 1, false) == -4;
+    fi
+    val reserved: int = childslot.slot_prepare(free, g, 1, false);
+    if reserved != childslot.slot_pack(g + 1, 1) then return false; fi
+    if childslot.slot_prepare(reserved, g, 2, true) != -2 then return false; fi
+    if childslot.slot_prepare(reserved, g + 1, 2, false) != -5 then return false; fi
+    if childslot.slot_prepare(reserved, g + 1, 3, false) != -5 then return false; fi
+    if childslot.slot_prepare(reserved, g + 1, 3, true) != childslot.slot_pack(g + 1, 0) then return false; fi
+    val live: int = childslot.slot_prepare(reserved, g + 1, 2, true);
+    if live != childslot.slot_pack(g + 1, 2) then return false; fi
+    if childslot.slot_prepare(live, g + 1, 5, true) != -3 then return false; fi
+    if childslot.slot_prepare(live, g + 1, 3, true) != -3 then return false; fi
+    val retiring: int = childslot.slot_prepare(live, g + 1, 4, false);
+    if retiring != childslot.slot_pack(g + 1, 3) then return false; fi
+    if childslot.slot_prepare(retiring, g + 1, 1, true) != -3 then return false; fi
+    if childslot.slot_prepare(retiring, g + 1, 5, false) != -5 then return false; fi
+    val released: int = childslot.slot_prepare(retiring, g + 1, 5, true);
+    if released != childslot.slot_pack(g + 1, 0) then return false; fi
+    if childslot.slot_prepare(released, g + 1, 5, true) != -3 then return false; fi
+    if g < 65534 then
+        val next: int = childslot.slot_prepare(released, g + 1, 1, false);
+        if childslot.slot_prepare(next, g + 1, 3, true) != -2 then return false; fi
+    fi
+    return true;
+}
+
+pub fnc main(): int {
+    for (let g = 0; g < 256; g = g + 1) {
+        if check_generation(g) == false then return 1; fi
+    }
+    if check_generation(65533) == false then return 2; fi
+    if check_generation(65534) == false then return 3; fi
+    if check_generation(65535) == false then return 4; fi
+    if childslot.slot_prepare(1, 0, 2, true) != -1 then return 5; fi
+    if childslot.slot_prepare(-1, 0, 1, false) != -1 then return 6; fi
+    if childslot.slot_prepare(262144, 0, 1, false) != -1 then return 7; fi
+    if childslot.slot_prepare(0, 0, 6, true) != -1 then return 8; fi
+    return 0;
+}
