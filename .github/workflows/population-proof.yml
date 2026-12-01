@@ -38,3 +38,8 @@ jobs:
           printf '%s\n' unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat sat sat sat sat sat > "$RUNNER_TEMP/childslot.expected"
           diff -u "$RUNNER_TEMP/childslot.expected" "$RUNNER_TEMP/childslot.actual"
           echo "CHILDSLOT_ABSTRACT_MODEL_EXECUTED 10 UNSAT 5 SAT"
+          git hash-object proofs/signal.smt2 src/signal.atto tests/signal.atto
+          z3 -T:30 proofs/signal.smt2 | tee "$RUNNER_TEMP/signal.actual"
+          printf '%s\n' unsat unsat unsat unsat unsat unsat unsat unsat sat sat > "$RUNNER_TEMP/signal.expected"
+          diff -u "$RUNNER_TEMP/signal.expected" "$RUNNER_TEMP/signal.actual"
+          echo "SIGNAL_ABSTRACT_MODEL_EXECUTED 8 UNSAT 2 SAT"
