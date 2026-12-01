@@ -41,3 +41,13 @@ cp tests/childslot.atto "$work/childslot-guest.atto"
 sha256sum "$work/childslot.atto" "$work/childslot-guest.atto"
 run_guest "$work" "$work/childslot-guest.atto"
 echo "EXECUTED_JVM childslot exit=0"
+
+# Real child handles: reserve, spawn, await readiness, differentiate, retire,
+# await completion, reuse the slot, and reject the old generation.
+printf '%s\n' 'import module childslot from "./childslot.atto";' > "$work/child-lifecycle-test.atto"
+cat src/autonomous.atto tests/child-lifecycle.atto >> "$work/child-lifecycle-test.atto"
+sha256sum "$work/child-lifecycle-test.atto" "$work/childslot.atto" "$work/policy.atto" "$work/morph.atto"
+printf '%s\n' 5 5 6 6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 2 7 -5 -3 4 9 -2 10 0 2 8 4 > "$work/expected-child-lifecycle"
+run_guest "$work" "$work/child-lifecycle-test.atto" > "$work/actual-child-lifecycle"
+diff -u "$work/expected-child-lifecycle" "$work/actual-child-lifecycle"
+echo "EXECUTED_JVM child lifecycle outputs=31"
