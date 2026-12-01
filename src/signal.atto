@@ -1,0 +1,36 @@
+import module childslot from "./childslot.atto";
+
+// One trusted directed link between two concrete child handles.
+// The owner holds the last accepted sequence for this incarnation pair.
+// These scalar correlation values are NOT authentication or delivery evidence.
+define module signal as
+    fnc valid_slot(int word): bool {
+        if word < 0 then return false; fi
+        if word >= 262144 then return false; fi
+        val g: int = childslot.slot_generation(word);
+        val p: int = childslot.slot_phase(word);
+        return childslot.slot_pack(g, p) == word;
+    }
+
+    // kind 1 numerical observation, kind 2 textual observation.
+    // Success returns the next sequence, not an assertion that delivery occurred.
+    // On failure, keep the last accepted sequence and do not enqueue.
+    pub fnc signal_prepare(int sender, int receiver, int sg, int rg,
+        int last, int sequence, int kind): int {
+        if valid_slot(sender) == false then return -1; fi
+        if valid_slot(receiver) == false then return -1; fi
+        if childslot.slot_phase(sender) != 2 then return -2; fi
+        if childslot.slot_phase(receiver) != 2 then return -2; fi
+        if childslot.slot_generation(sender) != sg then return -3; fi
+        if childslot.slot_generation(receiver) != rg then return -3; fi
+        if last < 0 then return -4; fi
+        if last > 65535 then return -4; fi
+        if sequence < 1 then return -4; fi
+        if sequence > 65535 then return -4; fi
+        if last == 65535 then return -5; fi
+        if sequence != last + 1 then return -6; fi
+        if kind < 1 then return -7; fi
+        if kind > 2 then return -7; fi
+        return sequence;
+    }
+end
