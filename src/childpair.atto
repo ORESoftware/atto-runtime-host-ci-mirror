@@ -1,0 +1,54 @@
+import module childslot from "./childslot.atto";
+
+// Two independent generation-bound slots in one nonnegative 36-bit word.
+// The serialized trusted owner validates the event's slot and generation.
+// Neither integer correlation nor confirmed is an authentication mechanism.
+define module childpair as
+    fnc quotient(int value, int unit): int {
+        if value < unit then return 0; fi
+        if value - unit < unit then return 1; fi
+        val units: int = 2 * quotient(value, unit * 2);
+        if value - units * unit >= unit then return units + 1; fi
+        return units;
+    }
+    fnc valid_slot(int word): bool {
+        if word < 0 then return false; fi
+        if word >= 262144 then return false; fi
+        return childslot.slot_pack(childslot.slot_generation(word), childslot.slot_phase(word)) == word;
+    }
+    pub fnc pair_pack(int a, int b): int {
+        if valid_slot(a) == false then return -1; fi
+        if valid_slot(b) == false then return -1; fi
+        return a + b * 262144;
+    }
+    pub fnc pair_valid(int word): bool {
+        if word < 0 then return false; fi
+        if word >= 68719476736 then return false; fi
+        val high: int = quotient(word, 262144);
+        return pair_pack(word - high * 262144, high) == word;
+    }
+    pub fnc pair_slot(int word, int index): int {
+        if pair_valid(word) == false then return -1; fi
+        val high: int = quotient(word, 262144);
+        if index == 0 then return word - high * 262144; fi
+        if index == 1 then return high; fi
+        return -6;
+    }
+    pub fnc pair_occupied(int word): int {
+        if pair_valid(word) == false then return -1; fi
+        let count: int = 0;
+        if childslot.slot_phase(pair_slot(word, 0)) != 0 then count = count + 1; fi
+        if childslot.slot_phase(pair_slot(word, 1)) != 0 then count = count + 1; fi
+        return count;
+    }
+    pub fnc pair_prepare(int word, int index, int event_index, int generation, int op, bool confirmed): int {
+        if pair_valid(word) == false then return -1; fi
+        if index < 0 then return -6; fi
+        if index > 1 then return -6; fi
+        if index != event_index then return -6; fi
+        val replacement: int = childslot.slot_prepare(pair_slot(word, index), generation, op, confirmed);
+        if replacement < 0 then return replacement; fi
+        if index == 0 then return pair_pack(replacement, pair_slot(word, 1)); fi
+        return pair_pack(pair_slot(word, 0), replacement);
+    }
+end
