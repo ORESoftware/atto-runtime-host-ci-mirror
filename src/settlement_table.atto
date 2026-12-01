@@ -1,0 +1,75 @@
+import module spawn_lifecycle from "./spawn_lifecycle.atto";
+
+// Serialized trusted owner only. This is lifecycle accounting, not handle
+// storage, an authentication boundary, or a resource reclamation service.
+// Allocate once at initialization; no claim about backend allocation behavior.
+define module settlement_table as
+    fnc quotient(int value, int unit): int {
+        if value < unit then return 0; fi
+        if value - unit < unit then return 1; fi
+        val n: int = 2 * quotient(value, unit * 2);
+        if value - n * unit >= unit then return n + 1; fi
+        return n;
+    }
+    fnc valid_word(int word): bool {
+        if word < 0 then return false; fi
+        if word >= 524288 then return false; fi
+        val g: int = quotient(word, 8);
+        return spawn_lifecycle.lifecycle_pack(g, word - g * 8) == word;
+    }
+    pub fnc table_new(): Array<int> {
+        let mut Array<int> slots = new Array<int>();
+        for (let i = 0; i < 64; i = i + 1) { slots.add(0); }
+        return slots;
+    }
+    // -7 invalid table. Exclusive loan matches the current JVM collection ABI.
+    pub fnc occupied(borrow mut Array<int> slots): int {
+        if slots.size != 64 then return -7; fi
+        let n: int = 0;
+        for (let i = 0; i < 64; i = i + 1) {
+            val w: int = slots.get(i);
+            if valid_word(w) == false then return -7; fi
+            if w - 8 * quotient(w, 8) != 0 then n = n + 1; fi
+        }
+        return n;
+    }
+    // Return selected index, -7 malformed table, -8 no reservable slot.
+    // Complete validation before publication; exhausted free slots are skipped.
+    pub fnc reserve(borrow mut Array<int> slots): int {
+        if slots.size != 64 then return -7; fi
+        let index: int = -1;
+        for (let i = 0; i < 64; i = i + 1) {
+            val w: int = slots.get(i);
+            if valid_word(w) == false then return -7; fi
+            val g: int = quotient(w, 8);
+            if index < 0 then
+                if w == 8 * g then
+                    if g < 65535 then index = i; fi
+                fi
+            fi
+        }
+        if index < 0 then return -8; fi
+        val previous: int = slots.get(index);
+        val replacement: int = spawn_lifecycle.lifecycle_prepare(previous, quotient(previous, 8), 1, false, false);
+        if replacement < 0 then return replacement; fi
+        slots.set(index, replacement);
+        return index;
+    }
+    // Caller must bind event_index and generation to the actual runtime
+    // handle; matching integers alone confer no authority. Reserve uses reserve().
+    // -7 malformed table, -8 wrong slot, -9 forbidden direct reserve.
+    pub fnc apply(borrow mut Array<int> slots, int index, int event_index, int generation, int event, bool trusted, bool settled): int {
+        if slots.size != 64 then return -7; fi
+        if index < 0 then return -8; fi
+        if index >= 64 then return -8; fi
+        if index != event_index then return -8; fi
+        if event == 1 then return -9; fi
+        for (let i = 0; i < 64; i = i + 1) {
+            if valid_word(slots.get(i)) == false then return -7; fi
+        }
+        val replacement: int = spawn_lifecycle.lifecycle_prepare(slots.get(index), generation, event, trusted, settled);
+        if replacement < 0 then return replacement; fi
+        slots.set(index, replacement);
+        return replacement;
+    }
+end
