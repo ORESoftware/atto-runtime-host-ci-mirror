@@ -51,3 +51,9 @@ printf '%s\n' 5 5 6 6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 2 7 -5 -3 4 9 -2 10 0 2 8 4 
 run_guest "$work" "$work/child-lifecycle-test.atto" > "$work/actual-child-lifecycle"
 diff -u "$work/expected-child-lifecycle" "$work/actual-child-lifecycle"
 echo "EXECUTED_JVM child lifecycle outputs=31"
+
+cp src/childpair.atto "$work/"
+cp tests/childpair.atto "$work/childpair-guest.atto"
+sha256sum "$work/childpair.atto" "$work/childslot.atto" "$work/childpair-guest.atto"
+run_guest "$work" "$work/childpair-guest.atto"
+echo "EXECUTED_JVM childpair exit=0"
