@@ -1,0 +1,60 @@
+import module morph from "./morph.atto";
+import module policy from "./policy.atto";
+
+define actor AdaptiveCell as
+    let int snapshot;
+    let int numerical;
+    let int textual;
+
+    on_start(): void {
+        self.snapshot = 0;
+        self.numerical = 0;
+        self.textual = 0;
+        return;
+    }
+
+    receive(ActorMail<int> mail): void {
+        if mail.value == -5 then
+            self.end();
+            return;
+        fi
+        if mail.value == -4 then
+            val epoch: int = morph.morph_epoch(self.snapshot);
+            self.send(epoch);
+            return;
+        fi
+        if mail.value == -3 then
+            self.send(self.textual);
+            return;
+        fi
+        if mail.value == -2 then
+            self.send(self.numerical);
+            return;
+        fi
+        if mail.value == -1 then
+            val role: int = morph.morph_role(self.snapshot);
+            self.send(role);
+            return;
+        fi
+        if mail.value == 1 then
+            self.numerical = policy.cell_observe(self.numerical);
+            self.send(self.numerical);
+            return;
+        fi
+        if mail.value == 2 then
+            self.textual = policy.cell_observe(self.textual);
+            self.send(self.textual);
+            return;
+        fi
+
+        val candidate: int = policy.cell_evaluate(self.snapshot, self.numerical, self.textual, mail.value);
+        if candidate < 0 then
+            self.send(candidate);
+            return;
+        fi
+        self.snapshot = candidate;
+        val role: int = morph.morph_role(candidate);
+        self.send(role);
+        return;
+    }
+end

@@ -1,0 +1,30 @@
+pub async routine main(): void {
+    val cell = spawn AdaptiveCell();
+    await cell.get_ready();
+    cell.send(-1);
+    cell.send(1);
+    cell.send(2);
+    cell.send(4);
+    cell.send(1);
+    cell.send(3);
+    cell.send(-2);
+    cell.send(-3);
+    cell.send(-4);
+    cell.send(4);
+    cell.send(-4);
+    cell.send(2);
+    cell.send(2);
+    cell.send(4);
+    cell.send(0);
+    cell.send(4);
+    cell.send(-4);
+    cell.send(-5);
+
+    for (let received = 0; received < 17; received = received + 1) {
+        val result = (await cell.outputs.next()).value.unwrap();
+        stdio.stdout.write(result.value);
+        stdio.stdout.write("\n");
+    }
+    await cell.get_done();
+    return;
+}
