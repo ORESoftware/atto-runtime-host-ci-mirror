@@ -1,0 +1,35 @@
+// An eight-cell word uses bit i for cell i, including at the ring boundary.
+fnc strip_high_bits(int value, int weight): int {
+    if weight > value then return value; fi
+    val rest = strip_high_bits(value, weight * 2);
+    if rest >= weight then return rest - weight; fi
+    return rest;
+}
+
+fnc bit_at_weight(int word, int weight): int {
+    if strip_high_bits(word, weight * 2) >= weight then return 1; fi
+    return 0;
+}
+
+fnc bit_weight(int index): int {
+    if index == 0 then return 1; fi
+    return 2 * bit_weight(index - 1);
+}
+
+fnc ring_next_cells(int state, int rule, int left, int center, int right): int {
+    val neighborhood = 4 * bit_at_weight(state, left)
+        + 2 * bit_at_weight(state, center) + bit_at_weight(state, right);
+    val next = center * bit_at_weight(rule, bit_weight(neighborhood));
+    if center == 128 then return next; fi
+    if right == 128 then return next + ring_next_cells(state, rule, center, right, 1); fi
+    return next + ring_next_cells(state, rule, center, right, right * 2);
+}
+
+// Returns a byte, or -1 if either argument falls outside the byte domain.
+pub fnc ring_step(int state, int rule): int {
+    if state < 0 then return -1; fi
+    if state > 255 then return -1; fi
+    if rule < 0 then return -1; fi
+    if rule > 255 then return -1; fi
+    return ring_next_cells(state, rule, 128, 1, 2);
+}

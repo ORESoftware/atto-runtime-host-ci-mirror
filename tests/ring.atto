@@ -1,0 +1,47 @@
+// Reference oracle extracts bits by repeated integer halving and wraps indices.
+fnc oracle_half(int word): int {
+    if word < 2 then return 0; fi
+    return 1 + oracle_half(word - 2);
+}
+
+fnc oracle_bit(int word, int index): int {
+    val half = oracle_half(word);
+    if index == 0 then return word - 2 * half; fi
+    return oracle_bit(half, index - 1);
+}
+
+fnc oracle_ring(int state, int rule, int index): int {
+    if index == 8 then return 0; fi
+    let left: int = index - 1;
+    let right: int = index + 1;
+    if left < 0 then left = 7; fi
+    if right == 8 then right = 0; fi
+    val neighborhood = 4 * oracle_bit(state, left)
+        + 2 * oracle_bit(state, index) + oracle_bit(state, right);
+    return oracle_bit(rule, neighborhood) + 2 * oracle_ring(state, rule, index + 1);
+}
+
+fnc check_rules(int state, int rule): bool {
+    if rule == 256 then return true; fi
+    if ring_step(state, rule) != oracle_ring(state, rule, 0) then return false; fi
+    return check_rules(state, rule + 1);
+}
+
+fnc check_states(int state): bool {
+    if state == 256 then return true; fi
+    if check_rules(state, 0) == false then return false; fi
+    return check_states(state + 1);
+}
+
+pub fnc main(): int {
+    if ring_step(-1, 90) != -1 then return 1; fi
+    if ring_step(256, 90) != -1 then return 1; fi
+    if ring_step(0, -1) != -1 then return 2; fi
+    if ring_step(0, 256) != -1 then return 2; fi
+    if ring_step(16, 90) != 40 then return 3; fi
+    if ring_step(40, 90) != 68 then return 3; fi
+    if ring_step(1, 170) != 128 then return 4; fi
+    if ring_step(128, 240) != 1 then return 4; fi
+    if check_states(0) == false then return 5; fi
+    return 0;
+}
