@@ -10,9 +10,9 @@ test "$(git hash-object vendor/morph.atto)" = 762a8a59769fb75571e017f5ffbba7d0bd
 cp vendor/morph.atto "$work/morph.atto"
 cp src/policy.atto "$work/"
 for test in policy autonomous-policy; do
-  cp "tests/$test.atto" "$work/$test.atto"
-  sha256sum "$work/$test.atto" "$work/policy.atto" "$work/morph.atto"
-  run_guest "$work" "$work/$test.atto"
+  cp "tests/$test.atto" "$work/$test-guest.atto"
+  sha256sum "$work/$test-guest.atto" "$work/policy.atto" "$work/morph.atto"
+  run_guest "$work" "$work/$test-guest.atto"
   echo "EXECUTED_JVM $test exit=0"
 done
 cat src/cell.atto tests/cell.atto > "$work/cell-test.atto"
