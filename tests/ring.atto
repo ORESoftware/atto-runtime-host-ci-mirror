@@ -1,23 +1,39 @@
-// Reference oracle extracts bits by repeated integer halving and wraps indices.
-fnc oracle_half(int word): int {
-    if word < 2 then return 0; fi
-    return 1 + oracle_half(word - 2);
+// Independent binary decomposition: split at descending powers of two.
+// Unlike the implementation, the oracle extracts a bit by stripping higher
+// weights in descending order, and never mutates an index.
+fnc oracle_weight(int index): int {
+    if index == 0 then return 1; fi
+    return 2 * oracle_weight(index - 1);
+}
+
+fnc oracle_extract(int word, int target, int position): int {
+    val weight: int = oracle_weight(position);
+    if position == target then
+        if word >= weight then return 1; fi
+        return 0;
+    fi
+    if word >= weight then return oracle_extract(word - weight, target, position - 1); fi
+    return oracle_extract(word, target, position - 1);
 }
 
 fnc oracle_bit(int word, int index): int {
-    val half = oracle_half(word);
-    if index == 0 then return word - 2 * half; fi
-    return oracle_bit(half, index - 1);
+    return oracle_extract(word, index, 7);
+}
+
+fnc oracle_left(int index): int {
+    if index == 0 then return 7; fi
+    return index - 1;
+}
+
+fnc oracle_right(int index): int {
+    if index == 7 then return 0; fi
+    return index + 1;
 }
 
 fnc oracle_ring(int state, int rule, int index): int {
     if index == 8 then return 0; fi
-    let left: int = index - 1;
-    let right: int = index + 1;
-    if left < 0 then left = 7; fi
-    if right == 8 then right = 0; fi
-    val neighborhood = 4 * oracle_bit(state, left)
-        + 2 * oracle_bit(state, index) + oracle_bit(state, right);
+    val neighborhood: int = 4 * oracle_bit(state, oracle_left(index))
+        + 2 * oracle_bit(state, index) + oracle_bit(state, oracle_right(index));
     return oracle_bit(rule, neighborhood) + 2 * oracle_ring(state, rule, index + 1);
 }
 

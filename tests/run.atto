@@ -1,0 +1,21 @@
+fnc check_state(int state): bool {
+    if state == 256 then return true; fi
+    if ring_run(state, 90, 0) != state then return false; fi
+    if ring_run(state, 90, 1) != ring_step(state, 90) then return false; fi
+    if ring_run(state, 90, 4) != ring_run(ring_run(state, 90, 2), 90, 2) then return false; fi
+    if ring_run(state, 0, 64) != 0 then return false; fi
+    if ring_run(state, 255, 64) != 255 then return false; fi
+    return check_state(state + 1);
+}
+
+pub fnc main(): int {
+    if ring_run(-1, 90, 0) != -1 then return 1; fi
+    if ring_run(256, 90, 0) != -1 then return 2; fi
+    if ring_run(0, -1, 0) != -1 then return 3; fi
+    if ring_run(0, 256, 0) != -1 then return 4; fi
+    if ring_run(0, 90, -1) != -1 then return 5; fi
+    if ring_run(0, 90, 65) != -1 then return 6; fi
+    if ring_run(16, 90, 2) != 68 then return 7; fi
+    if check_state(0) == false then return 8; fi
+    return 0;
+}

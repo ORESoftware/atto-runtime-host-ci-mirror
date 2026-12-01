@@ -34,3 +34,17 @@ The guest exits 0 on success. The build joins the library and test into a single
 2. Specify finite-state machine transitions, grid topologies, and deterministic update schedules. Define explicit memory and step limits.
 3. Implement AttoLang guests with ahead-of-time compilation and a garbage-collector-free execution path. Compare their outputs with the shared vectors on the eight target backends.
 4. Use deterministic simulation to exercise [AttoCell](https://github.com/atto-biology/atto-cell) interactions. Use [AttoMorph](https://github.com/atto-biology/atto-morph) when simulated actors need typed behavior changes.
+
+## Bounded evolution
+
+`ring_run(state, rule, generations)` accepts byte-valued state/rule and 0–64 generations, returning -1 for an invalid input even for zero generations. Zero generations is identity; each subsequent generation uses the synchronous `ring_step` function. This gives a deterministic bounded simulation primitive for future multi-cell experiments, not a neural network.
+
+```sh
+work=$(mktemp -d)
+cat src/ring.atto tests/run.atto > "$work/run-test.atto"
+atto-llvm "$work/run-test.atto" -o "$work/run-test.ll" --emit-llvm
+clang -O2 "$work/run-test.ll" -o "$work/run-test"
+"$work/run-test"
+```
+
+The new guest checks all 256 starting words for zero-step identity, one-step agreement, Rule 90 composition, and constant-rule convergence, plus bounds and a known two-generation vector. Execution evidence is pending.
