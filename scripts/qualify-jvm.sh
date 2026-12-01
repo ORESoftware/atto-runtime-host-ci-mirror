@@ -113,6 +113,8 @@ set +e
 run_guest "$work" "$work/startup-failure.atto" > "$work/failed-startup-out" 2> "$work/failed-startup-err"
 startup_status=$?
 set -e
+printf 'startup negative exit=%s\n' "$startup_status"
+cat "$work/failed-startup-out" "$work/failed-startup-err"
 test "$startup_status" = 1
 grep -Fq 'STARTUP_OBSERVER_ENTERED' "$work/failed-startup-out"
 if grep -Fq 'UNEXPECTED_READY' "$work/failed-startup-out"; then exit 1; fi

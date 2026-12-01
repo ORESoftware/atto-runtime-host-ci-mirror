@@ -1,7 +1,6 @@
 define actor HealthyCell as
-    val int required;
+    val int required = 42;
     on_start(): void {
-        self.required = 42;
         return;
     }
     receive(ActorMail<int> mail): void {
