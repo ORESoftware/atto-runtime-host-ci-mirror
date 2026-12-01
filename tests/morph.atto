@@ -1,0 +1,33 @@
+import module morph from "../src/morph.atto";
+
+
+pub fnc main(): int {
+    val original: int = morph.morph_snapshot(7, 0, 42, true);
+    val analyst: int = morph.morph_prepare(9, 9, original, 7, 1, true, false, false, 1, false);
+    if analyst != morph.morph_snapshot(8, 1, 84, false) then return 1; fi
+    if morph.morph_prepare(9, 9, analyst, 7, 0, true, false, false, 1, false) != -4 then return 2; fi
+    if morph.morph_prepare(9, 9, analyst, 8, 0, true, false, false, 1, false)
+        != morph.morph_snapshot(9, 0, 42, false) then return 3; fi
+    val observer: int = morph.morph_prepare(9, 9, original, 7, 2, true, false, false, 1, true);
+    if observer != morph.morph_snapshot(8, 2, 43, true) then return 4; fi
+    if morph.morph_prepare(9, 9, observer, 8, 0, true, false, false, 1, true)
+        != morph.morph_snapshot(9, 0, 42, true) then return 5; fi
+    if morph.morph_prepare(9, 9, 3073, 0, 0, true, false, false, 1, false) != -1 then return 6; fi
+    if morph.morph_prepare(9, 8, original, 7, 1, true, false, false, 1, false) != -2 then return 7; fi
+    if morph.morph_prepare(9, 9, original, 7, 1, false, false, false, 1, false) != -3 then return 8; fi
+    if morph.morph_prepare(9, 9, morph.morph_snapshot(65535, 0, 42, false), 65535, 1,
+        true, false, false, 1, false) != -5 then return 9; fi
+    if morph.morph_prepare(9, 9, original, 7, 1, true, true, false, 1, false) != -6 then return 10; fi
+    if morph.morph_prepare(9, 9, original, 7, 1, true, false, true, 1, false) != -7 then return 11; fi
+    if morph.morph_prepare(9, 9, original, 7, 1, true, false, false, 0, false) != -8 then return 12; fi
+    if morph.morph_prepare(9, 9, analyst, 8, 0, true, false, false, 1, true) != -9 then return 13; fi
+    if morph.morph_prepare(9, 9, analyst, 8, 2, true, false, false, 1, false) != -10 then return 14; fi
+    if morph.morph_prepare(9, 9, morph.morph_snapshot(0, 0, 512, false), 0, 1,
+        true, false, false, 1, false) != -11 then return 15; fi
+    if morph.morph_prepare(9, 9, morph.morph_snapshot(0, 0, 1023, false), 0, 2,
+        true, false, false, 1, false) != -11 then return 16; fi
+    if morph.morph_payload(original) != 42 then return 17; fi
+    if morph.morph_can_emit(original) == false then return 18; fi
+    if morph.morph_can_emit(analyst) then return 19; fi
+    return 0;
+}

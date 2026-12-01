@@ -1,0 +1,100 @@
+define module morph as
+    // Bounded integer division for the scalar LLVM guest profile.
+    fnc morph_quotient(int value, int unit): int {
+        if value < unit then return 0; fi
+        if value - unit < unit then return 1; fi
+        val units = 2 * morph_quotient(value, unit * 2);
+        if value - units * unit >= unit then return units + 1; fi
+        return units;
+    }
+
+    // Snapshot layout: epoch [28:13], role [12:11], capability [10], payload [9:0].
+    // Roles are 0 (generalist), 1 (analyst), and 2 (observer).
+    pub fnc morph_epoch(int snapshot): int {
+        return morph_quotient(snapshot, 8192);
+    }
+
+    pub fnc morph_role(int snapshot): int {
+        return morph_quotient(snapshot - 8192 * morph_epoch(snapshot), 2048);
+    }
+
+    pub fnc morph_payload(int snapshot): int {
+        return snapshot - 1024 * morph_quotient(snapshot, 1024);
+    }
+
+    pub fnc morph_can_emit(int snapshot): bool {
+        val word = morph_quotient(snapshot, 1024);
+        return word - 2 * morph_quotient(word, 2) == 1;
+    }
+
+    pub fnc morph_snapshot(int epoch, int role, int payload, bool can_emit): int {
+        if epoch < 0 then return -1; fi
+        if epoch >= 65536 then return -1; fi
+        if role < 0 then return -1; fi
+        if role > 2 then return -1; fi
+        if payload < 0 then return -1; fi
+        if payload >= 1024 then return -1; fi
+        if role == 1 then
+            if payload != 2 * morph_quotient(payload, 2) then return -1; fi
+        fi
+        if role == 2 then
+            if payload == 0 then return -1; fi
+        fi
+        val word = epoch * 8192 + role * 2048 + payload;
+        if can_emit then return word + 1024; fi
+        return word;
+    }
+
+    // Produces a complete replacement snapshot or a negative rejection code.
+    // The caller owns the actor and commits only a successful result.
+    pub fnc morph_prepare(
+        int actor_id, int requested_actor_id, int snapshot, int expected_epoch,
+        int target_role, bool authorized, bool borrowed, bool suspended,
+        int budget, bool retain_emit
+    ): int {
+        if snapshot < 0 then return -1; fi
+        if snapshot >= 536870912 then return -1; fi
+        val epoch = morph_epoch(snapshot);
+        val role = morph_role(snapshot);
+        val payload = morph_payload(snapshot);
+        val can_emit = morph_can_emit(snapshot);
+        if morph_snapshot(epoch, role, payload, can_emit) != snapshot then return -1; fi
+        if actor_id <= 0 then return -2; fi
+        if actor_id != requested_actor_id then return -2; fi
+        if authorized == false then return -3; fi
+        if epoch != expected_epoch then return -4; fi
+        if epoch == 65535 then return -5; fi
+        if borrowed then return -6; fi
+        if suspended then return -7; fi
+        if budget < 1 then return -8; fi
+        if retain_emit then
+            if can_emit == false then return -9; fi
+        fi
+
+        if role == 0 then
+            if target_role == 1 then
+                if payload > 511 then return -11; fi
+                return morph_snapshot(epoch + 1, 1, payload * 2, retain_emit);
+            fi
+            if target_role == 2 then
+                if payload > 1022 then return -11; fi
+                return morph_snapshot(epoch + 1, 2, payload + 1, retain_emit);
+            fi
+            return -10;
+        fi
+        if target_role != 0 then return -10; fi
+        if role == 1 then
+            return morph_snapshot(epoch + 1, 0, morph_quotient(payload, 2), retain_emit);
+        fi
+        return morph_snapshot(epoch + 1, 0, payload - 1, retain_emit);
+    }
+
+    // Mail packs the epoch and target role in a single bounded scalar.
+    pub fnc morph_prepare_mail(int snapshot, int message): int {
+        if message < 0 then return -1; fi
+        if message >= 262144 then return -1; fi
+        val epoch = morph_quotient(message, 4);
+        val target = message - 4 * epoch;
+        return morph_prepare(1, 1, snapshot, epoch, target, true, false, false, 1, false);
+    }
+end

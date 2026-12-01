@@ -1,0 +1,26 @@
+import module morph from "./morph.atto";
+
+pub define actor MorphActor as
+    let int snapshot;
+
+    on_start(): void {
+        self.snapshot = 7;
+        return;
+    }
+
+    // The ActorRef authorizes requests to this instance. Its mailbox serializes commits.
+    receive(ActorMail<int> mail): void {
+        if mail.value == -2 then
+            self.end();
+            return;
+        fi
+        if mail.value == -1 then
+            self.send(self.snapshot);
+            return;
+        fi
+        val prepared: int = morph.morph_prepare_mail(self.snapshot, mail.value);
+        if prepared >= 0 then self.snapshot = prepared; fi
+        self.send(prepared);
+        return;
+    }
+end
