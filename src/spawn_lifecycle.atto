@@ -1,0 +1,85 @@
+// Candidate lifecycle contract for a trusted serialized supervisor.
+// No guest-supplied boolean or generation token authenticates a runtime event.
+// Old four-phase childslot encoding is intentionally unchanged.
+// Phases: 0 free, 1 reserved, 2 spawning, 3 live, 4 retiring, 5 settling.
+// Settling includes uncertain spawn outcome and completed-but-unreclaimed child.
+define module spawn_lifecycle as
+    pub fnc lifecycle_pack(int generation, int phase): int {
+        if generation < 0 then return -1; fi
+        if generation > 65535 then return -1; fi
+        if phase < 0 then return -1; fi
+        if phase > 5 then return -1; fi
+        if generation == 0 then
+            if phase != 0 then return -1; fi
+        fi
+        return generation * 8 + phase;
+    }
+
+    fnc quotient(int value, int unit): int {
+        if value < unit then return 0; fi
+        if value - unit < unit then return 1; fi
+        val units: int = 2 * quotient(value, unit * 2);
+        if value - units * unit >= unit then return units + 1; fi
+        return units;
+    }
+
+    // Event 1 reserve, 2 begin spawn, 3 cancel before dispatch,
+    // 4 ready, 5 spawn failed, 6 cancel in flight, 7 retire,
+    // 8 terminated, 9 settled and physically reclaimed.
+    // trusted: authenticated event evidence external to this scalar model.
+    // settled: runtime attests no in-flight spawn and no unreclaimed child.
+    pub fnc lifecycle_prepare(int word, int expected, int event, bool trusted, bool settled): int {
+        if word < 0 then return -1; fi
+        if word >= 524288 then return -1; fi
+        val g: int = quotient(word, 8);
+        val p: int = word - g * 8;
+        if lifecycle_pack(g, p) != word then return -1; fi
+        if expected != g then return -2; fi
+        if event < 1 then return -1; fi
+        if event > 9 then return -1; fi
+        if event == 1 then
+            if p != 0 then return -3; fi
+            if g == 65535 then return -4; fi
+            return (g + 1) * 8 + 1;
+        fi
+        if event == 2 then
+            if p != 1 then return -3; fi
+            return g * 8 + 2;
+        fi
+        if event == 3 then
+            if p != 1 then return -3; fi
+            if trusted == false then return -5; fi
+            if settled == false then return -6; fi
+            return g * 8;
+        fi
+        if event == 4 then
+            if p != 2 then return -3; fi
+            if trusted == false then return -5; fi
+            return g * 8 + 3;
+        fi
+        if event == 5 then
+            if p != 2 then return -3; fi
+            if trusted == false then return -5; fi
+            return g * 8 + 5;
+        fi
+        if event == 6 then
+            if p != 2 then return -3; fi
+            return g * 8 + 5;
+        fi
+        if event == 7 then
+            if p != 3 then return -3; fi
+            return g * 8 + 4;
+        fi
+        if event == 8 then
+            if p != 3 then
+                if p != 4 then return -3; fi
+            fi
+            if trusted == false then return -5; fi
+            return g * 8 + 5;
+        fi
+        if p != 5 then return -3; fi
+        if trusted == false then return -5; fi
+        if settled == false then return -6; fi
+        return g * 8;
+    }
+end
