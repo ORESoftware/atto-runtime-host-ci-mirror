@@ -4,7 +4,33 @@ AttoMorph defines how an [AttoLang](https://github.com/atto-lang) actor can chan
 
 ## Status
 
-This repository contains the design and verification plan. The v0 handoff reports a separately built C++20 reference for a fixed set of behaviors and transitions. The reference source and test receipts are pending import.
+The first AttoLang implementation has a [pure transition module](src/morph.atto) and a [mailbox-driven actor](src/actor.atto). It supports generalist ↔ analyst and generalist ↔ observer transitions. Each actor keeps the same mailbox reference throughout.
+
+`morph_prepare` returns a complete replacement snapshot on success. The actor publishes it with a single assignment from its serialized receive handler. The snapshot holds a 16-bit epoch, a role, one capability, and a 10-bit payload. Migration doubles the analyst payload, offsets the observer payload by one, and reverses the corresponding transform on return to generalist.
+
+| Rejection | Code |
+| --- | --- |
+| Invalid snapshot or message encoding | `-1` |
+| Wrong actor identity or missing authorization | `-2`, `-3` |
+| Stale epoch or exhausted epoch range | `-4`, `-5` |
+| Active borrow, suspended continuation, or insufficient budget | `-6`, `-7`, `-8` |
+| Capability escalation, undeclared transition, or payload overflow | `-9`, `-10`, `-11` |
+
+Send `4 * expected_epoch + target_role` to request a morph, `-1` to read the current snapshot, or `-2` to close the actor. Output carries the snapshot or rejection code. The actor starts as a generalist at epoch 0 with payload 7 and uses a fixed transition budget. The pure module accepts explicit guard inputs.
+
+## Run the AttoLang guests
+
+Set `ATTO_JAVA` to the launcher for the [Java/GraalVM AttoLang backend](https://github.com/atto-lang/atto-source.java). Run from this repository:
+
+```sh
+"$ATTO_JAVA" --allow-import="$PWD" tests/morph.atto
+work=$(mktemp -d)
+cp src/morph.atto "$work/"
+cat src/actor.atto tests/actor.atto > "$work/actor-test.atto"
+"$ATTO_JAVA" --allow-import="$work" "$work/actor-test.atto"
+```
+
+The actor guest prints `7, 10254, -4, 10254, -10, 10254, 16391, 16391`, one value per line. The stale and undeclared transitions leave the previously published snapshot available.
 
 ## Proposed transition contract
 
@@ -16,13 +42,13 @@ An actor keeps only capabilities it is authorized to hold. Owned resources must 
 
 The deployment target is ahead-of-time compilation with a garbage-collector-free execution path. The transition contract must account for temporary migration storage and other resources needed before commit.
 
-## Reference verification
+## Earlier reference verification
 
 The v0 handoff reports **983,040** transition cases per build, with **216 accepted** and **982,824 rejected**. The checks covered actor identity, authorization, stale epochs, live borrows, suspended continuations, budget limits, capability escalation, overflow, and migration failure. Every rejected case preserved the original actor state in the enumerated domain. Successful cases were also checked against duplicate requests.
 
 ## Milestones
 
-1. Import the reference source, tests, and receipts. Specify the transition schema and deterministic rejection behavior.
+1. Extend the scalar snapshot to typed state schemas and real ownership transfer.
 2. Model-check identity, ownership, capability monotonicity, and failure atomicity. Include satisfiable controls to check that the proof model admits valid transitions.
 3. Specify and test concurrent dispatch, mailbox ordering, and explicit ownership transfer.
 4. Run shared AttoLang guest fixtures across the eight target backends. [Conformance guidance](https://github.com/atto-biology/.github)

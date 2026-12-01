@@ -1,0 +1,21 @@
+pub async routine main(): void {
+    val mailbox = spawn MorphActor();
+    await mailbox.get_ready();
+    mailbox.send(-1);
+    mailbox.send(1);
+    mailbox.send(1);
+    mailbox.send(-1);
+    mailbox.send(6);
+    mailbox.send(-1);
+    mailbox.send(4);
+    mailbox.send(-1);
+    mailbox.send(-2);
+
+    for (let received = 0; received < 8; received = received + 1) {
+        val result = (await mailbox.outputs.next()).value.unwrap();
+        stdio.stdout.write(result.value);
+        stdio.stdout.write("\n");
+    }
+    await mailbox.get_done();
+    return;
+}
