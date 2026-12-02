@@ -1,0 +1,41 @@
+// Closed-world private owner pilot. Caller cannot choose genome bits or child handle.
+// 0 initializes, 1..3 work, -1/-2 inspect, -5 retires logically.
+pub define actor PrivateGenomeOwner as
+    val ActorRef<GenomeRewardCell> child = spawn GenomeRewardCell();
+    let int phase;
+    on_start(): void {
+        self.phase = 0;
+        return;
+    }
+    receive(ActorMail<int> mail): void {
+        if mail.value == -5 then
+            await self.child.get_ready();
+            self.child.send(-5);
+            await self.child.get_done();
+            self.send(0);
+            self.end();
+            return;
+        fi
+        if mail.value == 0 then
+            if self.phase != 0 then self.send(-3); return; fi
+            val root: int = genome.pack(0,7,4,4,2);
+            val word: int = genome.inherit(root,3,0,1);
+            if genome.valid(word) == false then self.send(-2); return; fi
+            await self.child.get_ready();
+            self.child.send(word);
+            val reply = (await self.child.outputs.next()).value.unwrap();
+            val result: int = reply.value;
+            if result != 0 then self.send(-2); return; fi
+            self.phase = 1;
+            self.send(0);
+            return;
+        fi
+        if self.phase != 1 then self.send(-3); return; fi
+        if mail.value < -2 || mail.value > 3 then self.send(-1); return; fi
+        self.child.send(mail.value);
+        val reply = (await self.child.outputs.next()).value.unwrap();
+        val result: int = reply.value;
+        self.send(result);
+        return;
+    }
+end

@@ -1,0 +1,48 @@
+fnc private_genome_trace(int value): void {
+    stdio.stdout.write(value);
+    stdio.stdout.write("\n");
+    return;
+}
+pub async routine main(): void {
+    val owner = spawn PrivateGenomeOwner();
+    await owner.get_ready();
+    owner.send(genome.pack(0,4,4,8,2));
+    val foreign = (await owner.outputs.next()).value.unwrap();
+    private_genome_trace(foreign.value);
+    owner.send(1);
+    val early = (await owner.outputs.next()).value.unwrap();
+    private_genome_trace(early.value);
+    owner.send(0);
+    val bound = (await owner.outputs.next()).value.unwrap();
+    private_genome_trace(bound.value);
+    owner.send(0);
+    val duplicate = (await owner.outputs.next()).value.unwrap();
+    private_genome_trace(duplicate.value);
+    owner.send(genome.pack(0,4,4,8,2));
+    val rebind = (await owner.outputs.next()).value.unwrap();
+    private_genome_trace(rebind.value);
+    owner.send(-1);
+    val mask = (await owner.outputs.next()).value.unwrap();
+    private_genome_trace(mask.value);
+    owner.send(-2);
+    val magnitude = (await owner.outputs.next()).value.unwrap();
+    private_genome_trace(magnitude.value);
+    for (let i = 0; i < 32; i = i + 1) {
+        let task: int = 2;
+        if i >= 16 then task = 3; fi
+        owner.send(task);
+        val reply = (await owner.outputs.next()).value.unwrap();
+        private_genome_trace(reply.value);
+    }
+    owner.send(-1);
+    val afterMask = (await owner.outputs.next()).value.unwrap();
+    private_genome_trace(afterMask.value);
+    owner.send(-2);
+    val afterMagnitude = (await owner.outputs.next()).value.unwrap();
+    private_genome_trace(afterMagnitude.value);
+    owner.send(-5);
+    val completionReply = (await owner.outputs.next()).value.unwrap();
+    private_genome_trace(completionReply.value);
+    await owner.get_done();
+    return;
+}
