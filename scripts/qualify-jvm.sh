@@ -229,3 +229,8 @@ printf '%s\n' -1 0 0 -1 -1 3 2 5 6 8 14 14 14 14 14 14 14 14 14 14 14 14 14 14 1
 run_guest "$work" "$work/genome-reward-actors-test.atto" > "$work/actual-genome-reward-actors"
 diff -u "$work/expected-genome-reward-actors" "$work/actual-genome-reward-actors"
 echo "EXECUTED_JVM genome reward actors=2 tasks=64 outputs=73"
+
+cat src/specialization-gate.atto tests/specialization-gate.atto > "$work/specialization-gate-test.atto"
+sha256sum "$work/specialization-gate-test.atto"
+run_guest "$work" "$work/specialization-gate-test.atto"
+echo "EXECUTED_JVM specialization gate comparisons=8480 negative=8"
