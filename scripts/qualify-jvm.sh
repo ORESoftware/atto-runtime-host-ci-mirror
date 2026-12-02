@@ -238,3 +238,8 @@ printf '%s\n' 11697 11697 11697 8 8 14 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 1
 run_guest "$work" "$work/inherited-reward-actors.atto" > "$work/actual-inherited-reward-actors"
 diff -u "$work/expected-inherited-reward-actors" "$work/actual-inherited-reward-actors"
 echo "EXECUTED_JVM inherited reward actors=2 tasks=96 outputs=111"
+
+cat src/specialization-gate.atto tests/specialization-gate.atto > "$work/specialization-gate-test.atto"
+sha256sum "$work/specialization-gate-test.atto"
+run_guest "$work" "$work/specialization-gate-test.atto"
+echo "EXECUTED_JVM specialization gate comparisons=8480 negative=8"
