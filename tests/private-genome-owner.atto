@@ -41,8 +41,8 @@ pub async routine main(): void {
     val afterMagnitude = (await owner.outputs.next()).value.unwrap();
     private_genome_trace(afterMagnitude.value);
     owner.send(-5);
-    val done = (await owner.outputs.next()).value.unwrap();
-    private_genome_trace(done.value);
+    val completionReply = (await owner.outputs.next()).value.unwrap();
+    private_genome_trace(completionReply.value);
     await owner.get_done();
     return;
 }
