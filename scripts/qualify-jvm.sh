@@ -270,3 +270,13 @@ cat src/reward.atto src/reward-decay.atto src/bounded-forgetting.atto tests/boun
 sha256sum "$work/bounded-forgetting-test.atto"
 run_guest "$work" "$work/bounded-forgetting-test.atto"
 echo "EXECUTED_JVM bounded forgetting rate_pairs=136 score_cases=34952 negative=6"
+
+{ printf '%s\n' 'define module decay as'; cat src/reward-decay.atto; printf '\n%s\n' 'end'; } > "$work/decay.atto"
+{ printf '%s\n' 'define module forgetting as'; cat src/bounded-forgetting.atto; printf '\n%s\n' 'end'; } > "$work/forgetting.atto"
+printf '%s\n' 'import module genome from "./genome.atto";' 'import module reward from "./reward.atto";' 'import module learning from "./margin-learning.atto";' 'import module decay from "./decay.atto";' 'import module forgetting from "./forgetting.atto";' > "$work/relative-forgetting-actors.atto"
+cat src/relative-forgetting-cell.atto tests/relative-forgetting-actors.atto >> "$work/relative-forgetting-actors.atto"
+sha256sum "$work/relative-forgetting-actors.atto" "$work/genome.atto" "$work/reward.atto" "$work/margin-learning.atto" "$work/decay.atto" "$work/forgetting.atto"
+printf '%s\n' 0 0 0 3 8 8 1 4 8 8 2 5 8 8 3 6 8 8 4 7 8 8 5 8 8 8 6 9 8 8 7 10 8 8 8 11 -1 -1 8 11 8 8 7 4 > "$work/expected-relative-forgetting-actors"
+run_guest "$work" "$work/relative-forgetting-actors.atto" > "$work/actual-relative-forgetting-actors"
+diff -u "$work/expected-relative-forgetting-actors" "$work/actual-relative-forgetting-actors"
+echo "EXECUTED_JVM relative forgetting actors=2 tasks=18 outputs=44"
