@@ -1,0 +1,98 @@
+// Four real actors; abrupt deterministic workload shift after 32 rounds.
+// Report all outputs plus per-16-round accuracy. No wall-clock performance claim.
+pub async routine main(): void {
+    val a = spawn DecayRewardCell();
+    val b = spawn DecayRewardCell();
+    val c = spawn DecayRewardCell();
+    val d = spawn DecayRewardCell();
+    await a.get_ready();
+    await b.get_ready();
+    await c.get_ready();
+    await d.get_ready();
+    let hits: int = 0;
+    let inBlock: int = 0;
+    for (let round = 0; round < 96; round = round + 1) {
+        let ta: int = 1;
+        let tb: int = 2;
+        let tc: int = 3;
+        let td: int = 3;
+        if round >= 32 then
+            ta = 3;
+            tb = 3;
+            tc = 1;
+            td = 2;
+        fi
+        a.send(ta);
+        b.send(tb);
+        c.send(tc);
+        d.send(td);
+        val maila = (await a.outputs.next()).value.unwrap();
+        val ra: int = maila.value;
+        stdio.stdout.write(ra);
+        stdio.stdout.write("\n");
+        if ta == 1 then
+            if ra == 8 then hits = hits + 1; fi
+        fi
+        if ta == 2 then
+            if ra == 14 then hits = hits + 1; fi
+        fi
+        if ta == 3 then
+            if ra == 49 then hits = hits + 1; fi
+        fi
+        val mailb = (await b.outputs.next()).value.unwrap();
+        val rb: int = mailb.value;
+        stdio.stdout.write(rb);
+        stdio.stdout.write("\n");
+        if tb == 1 then
+            if rb == 8 then hits = hits + 1; fi
+        fi
+        if tb == 2 then
+            if rb == 14 then hits = hits + 1; fi
+        fi
+        if tb == 3 then
+            if rb == 49 then hits = hits + 1; fi
+        fi
+        val mailc = (await c.outputs.next()).value.unwrap();
+        val rc: int = mailc.value;
+        stdio.stdout.write(rc);
+        stdio.stdout.write("\n");
+        if tc == 1 then
+            if rc == 8 then hits = hits + 1; fi
+        fi
+        if tc == 2 then
+            if rc == 14 then hits = hits + 1; fi
+        fi
+        if tc == 3 then
+            if rc == 49 then hits = hits + 1; fi
+        fi
+        val maild = (await d.outputs.next()).value.unwrap();
+        val rd: int = maild.value;
+        stdio.stdout.write(rd);
+        stdio.stdout.write("\n");
+        if td == 1 then
+            if rd == 8 then hits = hits + 1; fi
+        fi
+        if td == 2 then
+            if rd == 14 then hits = hits + 1; fi
+        fi
+        if td == 3 then
+            if rd == 49 then hits = hits + 1; fi
+        fi
+        inBlock = inBlock + 1;
+        if inBlock == 16 then
+            stdio.stdout.write(hits);
+            stdio.stdout.write("\n");
+            hits = 0;
+            inBlock = 0;
+        fi
+    }
+    a.send(-5);
+    await a.get_done();
+    b.send(-5);
+    await b.get_done();
+    c.send(-5);
+    await c.get_done();
+    d.send(-5);
+    await d.get_done();
+    return;
+}
