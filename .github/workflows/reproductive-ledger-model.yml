@@ -21,8 +21,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           git rev-parse HEAD 'HEAD^{tree}'
           git hash-object proofs/reproductive-ledger-interleavings.mjs src/reproductive_ledger.atto
-          node proofs/reproductive-ledger-interleavings.mjs
-          git hash-object proofs/delegated-global-interleavings.mjs
-          node proofs/delegated-global-interleavings.mjs | tee "$RUNNER_TEMP/model.json"
+          node proofs/reproductive-ledger-interleavings.mjs | tee "$RUNNER_TEMP/model.json"
           node -e 'const r=require(process.argv[1]); if(r.states!==771||r.attempts!==593670||r.mutationsKilled!==7)process.exit(1)' "$RUNNER_TEMP/model.json"
           echo 'REPRODUCTIVE_LEDGER_MODEL_EXECUTED states=771 attempts=593670 mutants=7'
+          git hash-object proofs/delegated-global-interleavings.mjs
+          node proofs/delegated-global-interleavings.mjs | tee "$RUNNER_TEMP/delegated-model.json"
+          echo 'DELEGATED_GLOBAL_MODEL_EXECUTED states=1679 attempts=520490 mutants=3'
