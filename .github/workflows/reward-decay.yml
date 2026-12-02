@@ -1,0 +1,90 @@
+name: Exact reward decay cross-backend qualification
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  jvm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Build pinned public Java backend
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse 'HEAD^{tree}'
+          git diff --exit-code HEAD
+          export GIT_TERMINAL_PROMPT=0
+          git init "$RUNNER_TEMP/atto-java"
+          git -C "$RUNNER_TEMP/atto-java" -c credential.helper= fetch --no-tags --depth=1 https://github.com/atto-lang/atto-source.java.git e1dbfdc2fa03a1532b120e1ce21fb81854375b00
+          git -C "$RUNNER_TEMP/atto-java" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/atto-java" rev-parse HEAD)" = "e1dbfdc2fa03a1532b120e1ce21fb81854375b00"
+          git -C "$RUNNER_TEMP/atto-java" rev-parse 'HEAD^{tree}'
+          cd "$RUNNER_TEMP/atto-java"
+          mvn -B -ntp -DskipTests package dependency:build-classpath -Dmdep.outputFile="$RUNNER_TEMP/java-classpath"
+          test -s "$RUNNER_TEMP/java-classpath"
+          java -version
+      - name: Execute exact decay guests on JVM
+        run: |
+          set -euo pipefail
+          export ATTO_JAVA_CP="$RUNNER_TEMP/atto-java/target/classes:$(cat "$RUNNER_TEMP/java-classpath")"
+          bash scripts/qualify-reward-decay.sh
+
+  js:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Compile exact scalar decay with pinned public JS backend
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse 'HEAD^{tree}'
+          git diff --exit-code HEAD
+          export GIT_TERMINAL_PROMPT=0
+          git init "$RUNNER_TEMP/atto-js"
+          git -C "$RUNNER_TEMP/atto-js" -c credential.helper= fetch --no-tags --depth=1 https://github.com/atto-lang/atto-source.js.git d879ca4ee1475869afaa49d9b4b9a63f3afeb2ab
+          git -C "$RUNNER_TEMP/atto-js" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/atto-js" rev-parse HEAD)" = d879ca4ee1475869afaa49d9b4b9a63f3afeb2ab
+          git -C "$RUNNER_TEMP/atto-js" rev-parse 'HEAD^{tree}'
+          export ATTO_JS_ROOT="$RUNNER_TEMP/atto-js"
+          timeout 120 node scripts/qualify-reward-decay.mjs
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Execute decay arithmetic obligations
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse 'HEAD^{tree}'
+          git hash-object proofs/reward-decay.smt2 src/reward-decay.atto
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends z3
+          z3 -version
+          z3 -T:30 proofs/reward-decay.smt2 | tee "$RUNNER_TEMP/decay.actual"
+          printf '%s\n' unsat unsat unsat unsat unsat unsat unsat unsat unsat sat sat sat > "$RUNNER_TEMP/decay.expected"
+          diff -u "$RUNNER_TEMP/decay.expected" "$RUNNER_TEMP/decay.actual"
+          echo "REWARD_DECAY_MODEL_EXECUTED 9 UNSAT 3 SAT"

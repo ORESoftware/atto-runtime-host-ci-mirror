@@ -1,0 +1,19 @@
+fnc expected_decay(int score, int amount): int {
+    if amount > score then return 0; fi
+    return score - amount;
+}
+
+pub fnc main(): int {
+    for (let s = 0; s < 257; s = s + 1) {
+        for (let a = 0; a < 17; a = a + 1) {
+            if reward_decay(s,a) != expected_decay(s,a) then return 1; fi
+        }
+    }
+    if reward_decay(-1,0) != -1 then return 2; fi
+    if reward_decay(257,0) != -1 then return 3; fi
+    if reward_decay(0,-1) != -1 then return 4; fi
+    if reward_decay(0,17) != -1 then return 5; fi
+    if reward_decay(9223372036854775807,16) != -1 then return 6; fi
+    if reward_decay(256,9223372036854775807) != -1 then return 7; fi
+    return 0;
+}
