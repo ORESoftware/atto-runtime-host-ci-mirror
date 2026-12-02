@@ -199,3 +199,8 @@ cp tests/reproduction-budget.atto "$work/reproduction-budget-guest.atto"
 sha256sum "$work/reproduction_budget.atto" "$work/reproduction-budget-guest.atto"
 run_guest "$work" "$work/reproduction-budget-guest.atto"
 echo "EXECUTED_JVM reproduction budget matrix=16384 stale-controls=16384 root-spends=63"
+
+cat src/genome-learning.atto tests/genome-learning.atto > "$work/genome-learning-test.atto"
+sha256sum "$work/genome-learning-test.atto"
+run_guest "$work" "$work/genome-learning-test.atto"
+echo "EXECUTED_JVM genome constrained learning cases=3024"
