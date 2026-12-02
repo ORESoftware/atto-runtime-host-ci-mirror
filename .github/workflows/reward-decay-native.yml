@@ -38,6 +38,7 @@ jobs:
           export ORES_NO_GC_IR_AUDIT="$RUNNER_TEMP/atto-build/oreslang-no-gc-ir-audit"
           export ATTO_LLVM_ROOT="$RUNNER_TEMP/atto-llvm"
           bash scripts/qualify-decay-llvm.sh
+          bash scripts/qualify-specialization-llvm.sh
       - name: Fetch pinned public Wasm bridge
         run: |
           set -euo pipefail
@@ -54,6 +55,7 @@ jobs:
           export ORESLANG_LLVMC="$RUNNER_TEMP/atto-build/oreslang-llvmc"
           export ATTO_WASM_ROOT="$RUNNER_TEMP/atto-wasm"
           timeout 180 node scripts/qualify-decay-wasm.mjs
+          timeout 180 node scripts/qualify-specialization-wasm.mjs
 
   independent:
     strategy:
@@ -88,6 +90,9 @@ jobs:
           test "$(git hash-object src/reward-decay.atto)" = e0a8eb3b23d2a892bbcfc3771f549288f93dca0b
           cat src/reward-decay.atto tests/reward-decay-boundaries.atto > "$RUNNER_TEMP/decay.atto"
           sha256sum "$RUNNER_TEMP/decay.atto"
+          test "$(git hash-object src/specialization-gate.atto)" = dc6a57462086761a7767f53fb93c9342f1f70bf3
+          cat src/specialization-gate.atto tests/specialization-gate-boundaries.atto > "$RUNNER_TEMP/specialization.atto"
+          sha256sum "$RUNNER_TEMP/specialization.atto"
           export GIT_TERMINAL_PROMPT=0
           git init "$RUNNER_TEMP/compiler"
           git -C "$RUNNER_TEMP/compiler" -c credential.helper= fetch --no-tags --depth=1 "https://github.com/atto-lang/$COMPILER_REPO.git" "$COMPILER_HEAD"
@@ -105,4 +110,7 @@ jobs:
       - name: Execute compiled decay boundary corpus
         env:
           BACKEND: ${{ matrix.backend }}
-        run: bash scripts/qualify-decay-native.sh "$BACKEND" "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/decay.atto"
+        run: |
+          set -euo pipefail
+          bash scripts/qualify-decay-native.sh "$BACKEND" "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/decay.atto"
+          bash scripts/qualify-specialization-native.sh "$BACKEND" "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/specialization.atto"
