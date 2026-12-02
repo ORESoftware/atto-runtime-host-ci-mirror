@@ -29,3 +29,9 @@ jobs:
           printf '%s\n' unsat unsat unsat unsat unsat unsat unsat unsat sat sat sat sat > "$RUNNER_TEMP/expected"
           diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/actual"
           echo "ADAPTIVE_EXPLORATION_MODEL_EXECUTED 8 UNSAT 4 SAT"
+          test "$(git hash-object proofs/adaptive-relative-transition.smt2)" = a1b5417858e5ef8b785135cb8916f11d2fbe7b84
+          git hash-object src/adaptive-relative-cell.atto src/bounded-forgetting.atto src/inherited-specialization.atto
+          z3 -T:30 proofs/adaptive-relative-transition.smt2 | tee "$RUNNER_TEMP/composed.actual"
+          printf '%s\n' unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat sat sat sat sat > "$RUNNER_TEMP/composed.expected"
+          diff -u "$RUNNER_TEMP/composed.expected" "$RUNNER_TEMP/composed.actual"
+          echo "ADAPTIVE_RELATIVE_TRANSITION_MODEL_EXECUTED 10 UNSAT 4 SAT"
