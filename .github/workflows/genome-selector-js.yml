@@ -1,0 +1,32 @@
+name: Genome selector generated ESM parity
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  js:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Compile exact genome selector with pinned public JS backend
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse 'HEAD^{tree}'
+          git diff --exit-code HEAD
+          test "$(git hash-object src/genome-learning.atto)" = 51739951f9925dc529d5a03f1f987190d4212bb0
+          export GIT_TERMINAL_PROMPT=0
+          git init "$RUNNER_TEMP/atto-js"
+          git -C "$RUNNER_TEMP/atto-js" -c credential.helper= fetch --no-tags --depth=1 https://github.com/atto-lang/atto-source.js.git d879ca4ee1475869afaa49d9b4b9a63f3afeb2ab
+          git -C "$RUNNER_TEMP/atto-js" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/atto-js" rev-parse HEAD)" = d879ca4ee1475869afaa49d9b4b9a63f3afeb2ab
+          git -C "$RUNNER_TEMP/atto-js" rev-parse 'HEAD^{tree}'
+          export ATTO_JS_ROOT="$RUNNER_TEMP/atto-js"
+          timeout 120 node scripts/qualify-genome-selector.mjs
