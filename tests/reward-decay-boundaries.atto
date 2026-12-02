@@ -1,0 +1,172 @@
+// Fixed boundary corpus; return first failing comparison ID.
+fnc decay_batch_0(): int {
+    if reward_decay(0,0) != 0 then return 1; fi
+    if reward_decay(0,1) != 0 then return 2; fi
+    if reward_decay(0,2) != 0 then return 3; fi
+    if reward_decay(0,3) != 0 then return 4; fi
+    if reward_decay(0,4) != 0 then return 5; fi
+    if reward_decay(0,5) != 0 then return 6; fi
+    if reward_decay(0,6) != 0 then return 7; fi
+    if reward_decay(0,7) != 0 then return 8; fi
+    if reward_decay(0,8) != 0 then return 9; fi
+    if reward_decay(0,9) != 0 then return 10; fi
+    if reward_decay(0,10) != 0 then return 11; fi
+    if reward_decay(0,11) != 0 then return 12; fi
+    if reward_decay(0,12) != 0 then return 13; fi
+    if reward_decay(0,13) != 0 then return 14; fi
+    if reward_decay(0,14) != 0 then return 15; fi
+    if reward_decay(0,15) != 0 then return 16; fi
+    return 0;
+}
+fnc decay_batch_1(): int {
+    if reward_decay(0,16) != 0 then return 17; fi
+    if reward_decay(1,0) != 1 then return 18; fi
+    if reward_decay(1,1) != 0 then return 19; fi
+    if reward_decay(1,2) != 0 then return 20; fi
+    if reward_decay(1,3) != 0 then return 21; fi
+    if reward_decay(1,4) != 0 then return 22; fi
+    if reward_decay(1,5) != 0 then return 23; fi
+    if reward_decay(1,6) != 0 then return 24; fi
+    if reward_decay(1,7) != 0 then return 25; fi
+    if reward_decay(1,8) != 0 then return 26; fi
+    if reward_decay(1,9) != 0 then return 27; fi
+    if reward_decay(1,10) != 0 then return 28; fi
+    if reward_decay(1,11) != 0 then return 29; fi
+    if reward_decay(1,12) != 0 then return 30; fi
+    if reward_decay(1,13) != 0 then return 31; fi
+    if reward_decay(1,14) != 0 then return 32; fi
+    return 0;
+}
+fnc decay_batch_2(): int {
+    if reward_decay(1,15) != 0 then return 33; fi
+    if reward_decay(1,16) != 0 then return 34; fi
+    if reward_decay(15,0) != 15 then return 35; fi
+    if reward_decay(15,1) != 14 then return 36; fi
+    if reward_decay(15,2) != 13 then return 37; fi
+    if reward_decay(15,3) != 12 then return 38; fi
+    if reward_decay(15,4) != 11 then return 39; fi
+    if reward_decay(15,5) != 10 then return 40; fi
+    if reward_decay(15,6) != 9 then return 41; fi
+    if reward_decay(15,7) != 8 then return 42; fi
+    if reward_decay(15,8) != 7 then return 43; fi
+    if reward_decay(15,9) != 6 then return 44; fi
+    if reward_decay(15,10) != 5 then return 45; fi
+    if reward_decay(15,11) != 4 then return 46; fi
+    if reward_decay(15,12) != 3 then return 47; fi
+    if reward_decay(15,13) != 2 then return 48; fi
+    return 0;
+}
+fnc decay_batch_3(): int {
+    if reward_decay(15,14) != 1 then return 49; fi
+    if reward_decay(15,15) != 0 then return 50; fi
+    if reward_decay(15,16) != 0 then return 51; fi
+    if reward_decay(16,0) != 16 then return 52; fi
+    if reward_decay(16,1) != 15 then return 53; fi
+    if reward_decay(16,2) != 14 then return 54; fi
+    if reward_decay(16,3) != 13 then return 55; fi
+    if reward_decay(16,4) != 12 then return 56; fi
+    if reward_decay(16,5) != 11 then return 57; fi
+    if reward_decay(16,6) != 10 then return 58; fi
+    if reward_decay(16,7) != 9 then return 59; fi
+    if reward_decay(16,8) != 8 then return 60; fi
+    if reward_decay(16,9) != 7 then return 61; fi
+    if reward_decay(16,10) != 6 then return 62; fi
+    if reward_decay(16,11) != 5 then return 63; fi
+    if reward_decay(16,12) != 4 then return 64; fi
+    return 0;
+}
+fnc decay_batch_4(): int {
+    if reward_decay(16,13) != 3 then return 65; fi
+    if reward_decay(16,14) != 2 then return 66; fi
+    if reward_decay(16,15) != 1 then return 67; fi
+    if reward_decay(16,16) != 0 then return 68; fi
+    if reward_decay(17,0) != 17 then return 69; fi
+    if reward_decay(17,1) != 16 then return 70; fi
+    if reward_decay(17,2) != 15 then return 71; fi
+    if reward_decay(17,3) != 14 then return 72; fi
+    if reward_decay(17,4) != 13 then return 73; fi
+    if reward_decay(17,5) != 12 then return 74; fi
+    if reward_decay(17,6) != 11 then return 75; fi
+    if reward_decay(17,7) != 10 then return 76; fi
+    if reward_decay(17,8) != 9 then return 77; fi
+    if reward_decay(17,9) != 8 then return 78; fi
+    if reward_decay(17,10) != 7 then return 79; fi
+    if reward_decay(17,11) != 6 then return 80; fi
+    return 0;
+}
+fnc decay_batch_5(): int {
+    if reward_decay(17,12) != 5 then return 81; fi
+    if reward_decay(17,13) != 4 then return 82; fi
+    if reward_decay(17,14) != 3 then return 83; fi
+    if reward_decay(17,15) != 2 then return 84; fi
+    if reward_decay(17,16) != 1 then return 85; fi
+    if reward_decay(255,0) != 255 then return 86; fi
+    if reward_decay(255,1) != 254 then return 87; fi
+    if reward_decay(255,2) != 253 then return 88; fi
+    if reward_decay(255,3) != 252 then return 89; fi
+    if reward_decay(255,4) != 251 then return 90; fi
+    if reward_decay(255,5) != 250 then return 91; fi
+    if reward_decay(255,6) != 249 then return 92; fi
+    if reward_decay(255,7) != 248 then return 93; fi
+    if reward_decay(255,8) != 247 then return 94; fi
+    if reward_decay(255,9) != 246 then return 95; fi
+    if reward_decay(255,10) != 245 then return 96; fi
+    return 0;
+}
+fnc decay_batch_6(): int {
+    if reward_decay(255,11) != 244 then return 97; fi
+    if reward_decay(255,12) != 243 then return 98; fi
+    if reward_decay(255,13) != 242 then return 99; fi
+    if reward_decay(255,14) != 241 then return 100; fi
+    if reward_decay(255,15) != 240 then return 101; fi
+    if reward_decay(255,16) != 239 then return 102; fi
+    if reward_decay(256,0) != 256 then return 103; fi
+    if reward_decay(256,1) != 255 then return 104; fi
+    if reward_decay(256,2) != 254 then return 105; fi
+    if reward_decay(256,3) != 253 then return 106; fi
+    if reward_decay(256,4) != 252 then return 107; fi
+    if reward_decay(256,5) != 251 then return 108; fi
+    if reward_decay(256,6) != 250 then return 109; fi
+    if reward_decay(256,7) != 249 then return 110; fi
+    if reward_decay(256,8) != 248 then return 111; fi
+    if reward_decay(256,9) != 247 then return 112; fi
+    return 0;
+}
+fnc decay_batch_7(): int {
+    if reward_decay(256,10) != 246 then return 113; fi
+    if reward_decay(256,11) != 245 then return 114; fi
+    if reward_decay(256,12) != 244 then return 115; fi
+    if reward_decay(256,13) != 243 then return 116; fi
+    if reward_decay(256,14) != 242 then return 117; fi
+    if reward_decay(256,15) != 241 then return 118; fi
+    if reward_decay(256,16) != 240 then return 119; fi
+    if reward_decay(-1,0) != -1 then return 120; fi
+    if reward_decay(257,0) != -1 then return 121; fi
+    if reward_decay(0,-1) != -1 then return 122; fi
+    if reward_decay(0,17) != -1 then return 123; fi
+    if reward_decay(9223372036854775807,16) != -1 then return 124; fi
+    if reward_decay(256,9223372036854775807) != -1 then return 125; fi
+    if reward_decay((-9223372036854775807 - 1),0) != -1 then return 126; fi
+    if reward_decay(0,(-9223372036854775807 - 1)) != -1 then return 127; fi
+    if reward_decay(257,17) != -1 then return 128; fi
+    return 0;
+}
+pub fnc main(): int {
+    val r0: int = decay_batch_0();
+    if r0 != 0 then return r0; fi
+    val r1: int = decay_batch_1();
+    if r1 != 0 then return r1; fi
+    val r2: int = decay_batch_2();
+    if r2 != 0 then return r2; fi
+    val r3: int = decay_batch_3();
+    if r3 != 0 then return r3; fi
+    val r4: int = decay_batch_4();
+    if r4 != 0 then return r4; fi
+    val r5: int = decay_batch_5();
+    if r5 != 0 then return r5; fi
+    val r6: int = decay_batch_6();
+    if r6 != 0 then return r6; fi
+    val r7: int = decay_batch_7();
+    if r7 != 0 then return r7; fi
+    return 0;
+}
