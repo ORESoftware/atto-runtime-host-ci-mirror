@@ -1,0 +1,51 @@
+// Independent mask decoder: division and remainder rather than enumerated masks.
+fnc allowed_reference(int mask, int role): bool {
+    if role == 0 then return mask - 2 * (mask / 2) == 1; fi
+    if role == 1 then return mask / 2 - 2 * (mask / 4) == 1; fi
+    return mask / 4 == 1;
+}
+fnc score_reference(int role, int a, int b, int c): int {
+    if role == 0 then return a; fi
+    if role == 1 then return b; fi
+    return c;
+}
+fnc check_reference(int mask, int a, int b, int c, int p): bool {
+    val chosen: int = genome_role_select(mask,a,b,c,p);
+    if chosen < 0 || chosen > 2 then return false; fi
+    if allowed_reference(mask,chosen) == false then return false; fi
+    if p < 3 then
+        if allowed_reference(mask,p) then return chosen == p; fi
+    fi
+    val value: int = score_reference(chosen,a,b,c);
+    for (let role = 0; role < 3; role = role + 1) {
+        if allowed_reference(mask,role) then
+            val other: int = score_reference(role,a,b,c);
+            if other > value then return false; fi
+            if other == value && role < chosen then return false; fi
+        fi
+    }
+    return true;
+}
+pub fnc main(): int {
+    for (let m = 1; m <= 7; m = m + 1) {
+        for (let a = 0; a <= 256; a = a + 128) {
+            for (let b = 0; b <= 256; b = b + 128) {
+                for (let c = 0; c <= 256; c = c + 128) {
+                    for (let p = 0; p < 16; p = p + 1) {
+                        if check_reference(m,a,b,c,p) == false then return 1; fi
+                    }
+                }
+            }
+        }
+    }
+    if genome_role_select(0,0,0,0,0) != -1 then return 2; fi
+    if genome_role_select(8,0,0,0,0) != -1 then return 3; fi
+    if genome_role_select(1,-1,0,0,0) != -1 then return 4; fi
+    if genome_role_select(1,0,257,0,0) != -1 then return 5; fi
+    if genome_role_select(1,0,0,257,0) != -1 then return 6; fi
+    if genome_role_select(1,0,0,0,-1) != -1 then return 7; fi
+    if genome_role_select(1,0,0,0,16) != -1 then return 8; fi
+    if genome_role_allowed(7,3) then return 9; fi
+    if genome_role_allowed(0,0) then return 10; fi
+    return 0;
+}

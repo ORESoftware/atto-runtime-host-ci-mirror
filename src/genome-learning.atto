@@ -1,0 +1,32 @@
+// Scalar constrained learning policy: the genome is immutable data.
+// Role IDs 0,1,2 correspond to mask bits 1,2,4.
+// Phase 0..2 explores the requested role only if admitted; otherwise
+// use the highest-scoring permitted role. No role/capability is granted.
+pub fnc genome_role_allowed(int mask, int role): bool {
+    if mask < 1 then return false; fi
+    if mask > 7 then return false; fi
+    if role == 0 then
+        return mask == 1 || mask == 3 || mask == 5 || mask == 7;
+    fi
+    if role == 1 then
+        return mask == 2 || mask == 3 || mask == 6 || mask == 7;
+    fi
+    if role == 2 then return mask >= 4; fi
+    return false;
+}
+
+pub fnc genome_role_select(int mask, int a, int b, int c, int phase): int {
+    if mask < 1 || mask > 7 then return -1; fi
+    if a < 0 || a > 256 || b < 0 || b > 256 || c < 0 || c > 256 then return -1; fi
+    if phase < 0 || phase > 15 then return -1; fi
+    if phase < 3 then
+        if genome_role_allowed(mask,phase) then return phase; fi
+    fi
+    if genome_role_allowed(mask,0) then
+        if (genome_role_allowed(mask,1) == false || a >= b) && (genome_role_allowed(mask,2) == false || a >= c) then return 0; fi
+    fi
+    if genome_role_allowed(mask,1) then
+        if genome_role_allowed(mask,2) == false || b >= c then return 1; fi
+    fi
+    return 2;
+}

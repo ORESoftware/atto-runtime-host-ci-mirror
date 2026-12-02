@@ -208,3 +208,8 @@ printf '%s\n' 64 1 0 15806 10 11 64 0 1 23997 10 11 -3 -3 -3 -2 258 12 13 0 12 1
 run_guest "$work" "$work/delegated-lineage-test.atto" > "$work/actual-delegated-lineage"
 diff -u "$work/expected-delegated-lineage" "$work/actual-delegated-lineage"
 echo "EXECUTED_JVM delegated lineage children=2 outputs=25"
+
+cat src/genome-learning.atto tests/genome-learning.atto > "$work/genome-learning-test.atto"
+sha256sum "$work/genome-learning-test.atto"
+run_guest "$work" "$work/genome-learning-test.atto"
+echo "EXECUTED_JVM genome constrained learning cases=3024"
