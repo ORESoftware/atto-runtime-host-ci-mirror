@@ -251,3 +251,8 @@ printf '%s\n' -3 -3 0 -3 -1 3 5 8 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 8
 run_guest "$work" "$work/private-genome-owner.atto" > "$work/actual-private-genome-owner"
 diff -u "$work/expected-private-genome-owner" "$work/actual-private-genome-owner"
 echo "EXECUTED_JVM private genome owner children=1 tasks=32 outputs=42"
+
+cat src/genome-learning.atto src/specialization-gate.atto src/inherited-specialization.atto tests/inherited-specialization.atto > "$work/inherited-specialization-test.atto"
+sha256sum "$work/inherited-specialization-test.atto"
+run_guest "$work" "$work/inherited-specialization-test.atto"
+echo "EXECUTED_JVM inherited specialization matrix=96768 adjacent=408 negative=8"
