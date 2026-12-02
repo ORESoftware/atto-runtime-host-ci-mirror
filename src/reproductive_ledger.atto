@@ -1,0 +1,82 @@
+import module genome from "./genome.atto";
+import module reproduction from "./reproduction.atto";
+import module spawn_lifecycle from "./spawn_lifecycle.atto";
+
+// Trusted serialized owner only. Each slot packs the lifecycle (19 bits)
+// and genome (29 bits). Lifetime reproduction debit is the SUM of slot
+// generations; it is never refunded. Reserving publishes both in one store.
+// Fixed lifetime budget 64; not a general replenishing budget or crash journal.
+// No actual spawning, authenticated settlement, or allocation guarantees.
+define module reproductive_ledger as
+    fnc lifecycle(int word): int {
+        return word - (word / 524288) * 524288;
+    }
+    fnc generation(int word): int { return lifecycle(word) / 8; }
+    fnc phase(int word): int {
+        return lifecycle(word) - generation(word) * 8;
+    }
+    fnc valid_word(int word): bool {
+        if word < 0 || word >= 281474976710656 then return false; fi
+        if spawn_lifecycle.lifecycle_pack(generation(word), phase(word)) != lifecycle(word) then return false; fi
+        if phase(word) == 0 then return word / 524288 == 0; fi
+        return genome.valid(word / 524288);
+    }
+    pub fnc table_new(): Array<int> {
+        let mut Array<int> slots = new Array<int>();
+        for (let i = 0; i < 64; i = i + 1) { slots.add(0); }
+        return slots;
+    }
+    // Return spent*128 + occupied, or -10 invalid table.
+    pub fnc counts(borrow mut Array<int> slots): int {
+        if slots.size != 64 then return -10; fi
+        let spent: int = 0;
+        let occupied: int = 0;
+        for (let i = 0; i < 64; i = i + 1) {
+            val w: int = slots.get(i);
+            if valid_word(w) == false then return -10; fi
+            spent = spent + generation(w);
+            if phase(w) != 0 then occupied = occupied + 1; fi
+        }
+        if spent > 64 || occupied > spent then return -10; fi
+        return spent * 128 + occupied;
+    }
+    // Parent genome comes from the trusted owner, not arbitrary guest mail.
+    // Return reserved index or negative error. No writes on rejection.
+    pub fnc reserve(borrow mut Array<int> slots, int parent, int roles, int dt, int dr): int {
+        val c: int = counts(rt mut borrow slots);
+        if c < 0 then return c; fi
+        val spent: int = c / 128;
+        val occupied: int = c - spent * 128;
+        val candidate: int = reproduction.prepare(parent, roles, dt, dr, 64 - spent, occupied);
+        if candidate < 0 then return candidate; fi
+        val offspring: int = reproduction.child(candidate);
+        if offspring < 0 then return offspring; fi
+        for (let i = 0; i < 64; i = i + 1) {
+            val w: int = slots.get(i);
+            if phase(w) == 0 then
+                val next: int = spawn_lifecycle.lifecycle_prepare(lifecycle(w), generation(w), 1, false, false);
+                if next < 0 then return next; fi
+                slots.set(i, offspring * 524288 + next);
+                return i;
+            fi
+        }
+        return -8;
+    }
+    // All other lifecycle transitions preserve spent. Settlement clears the
+    // genome while retaining the generation. Flags are abstract trusted
+    // evidence, not authentication and not a runtime reclamation API.
+    pub fnc apply(borrow mut Array<int> slots, int index, int event_index, int expected, int event, bool trusted, bool settled): int {
+        if counts(rt mut borrow slots) < 0 then return -10; fi
+        if index < 0 || index >= 64 || index != event_index then return -11; fi
+        if event == 1 then return -12; fi
+        val w: int = slots.get(index);
+        val next: int = spawn_lifecycle.lifecycle_prepare(lifecycle(w), expected, event, trusted, settled);
+        if next < 0 then return next; fi
+        if next - (next / 8) * 8 == 0 then
+            slots.set(index, next);
+        else
+            slots.set(index, (w / 524288) * 524288 + next);
+        fi
+        return next;
+    }
+end
