@@ -280,3 +280,17 @@ printf '%s\n' 0 0 0 3 8 8 1 4 8 8 2 5 8 8 3 6 8 8 4 7 8 8 5 8 8 8 6 9 8 8 7 10 8
 run_guest "$work" "$work/relative-forgetting-actors.atto" > "$work/actual-relative-forgetting-actors"
 diff -u "$work/expected-relative-forgetting-actors" "$work/actual-relative-forgetting-actors"
 echo "EXECUTED_JVM relative forgetting actors=2 tasks=18 outputs=44"
+
+cat src/adaptive-exploration.atto tests/adaptive-exploration.atto > "$work/adaptive-exploration-test.atto"
+sha256sum "$work/adaptive-exploration-test.atto"
+run_guest "$work" "$work/adaptive-exploration-test.atto"
+echo "EXECUTED_JVM adaptive exploration clocks=630 distances=1890 negative=9"
+
+{ printf '%s\n' 'define module clock as'; cat src/adaptive-exploration.atto; printf '\n%s\n' 'end'; } > "$work/clock.atto"
+printf '%s\n' 'import module genome from "./genome.atto";' 'import module reward from "./reward.atto";' 'import module learning from "./margin-learning.atto";' 'import module decay from "./decay.atto";' 'import module forgetting from "./forgetting.atto";' 'import module clock from "./clock.atto";' > "$work/adaptive-relative-actors.atto"
+cat src/relative-forgetting-cell.atto src/adaptive-relative-cell.atto tests/adaptive-relative-actors.atto >> "$work/adaptive-relative-actors.atto"
+sha256sum "$work/adaptive-relative-actors.atto" "$work/genome.atto" "$work/reward.atto" "$work/margin-learning.atto" "$work/decay.atto" "$work/forgetting.atto" "$work/clock.atto"
+printf '%s\n' 0 0 8 8 4112 14 14 4129 8 8 4144 8 8 4160 8 8 4176 8 8 4192 8 8 4208 8 8 4224 8 8 4240 8 8 4256 8 8 4272 8 8 4288 8 8 4304 8 8 4320 8 8 4336 8 8 4096 8 8 4113 14 14 4130 8 8 4147 8 8 4164 8 8 4181 8 8 4198 8 8 4215 8 8 4232 8 8 4248 8 8 4264 8 8 4280 8 8 4296 8 8 4312 8 8 4328 8 8 4344 8 8 1032 8 8 1048 14 14 1056 14 14 1072 14 14 4096 14 8 4113 14 14 4128 14 14 4144 14 14 4160 14 14 4176 14 14 4192 14 14 4208 14 14 4224 14 14 4240 14 14 4256 14 14 4272 14 14 4288 8 14 4304 14 14 4320 14 14 4336 14 14 4096 14 8 4113 14 14 4128 14 14 4144 14 14 4160 14 14 4176 14 14 4192 14 14 4208 14 14 4224 14 14 4240 14 14 4256 14 14 4272 14 14 4288 8 14 4305 14 14 4320 14 14 4337 14 14 4096 14 8 4112 14 14 4128 14 14 4145 14 14 4160 14 14 4177 14 14 4192 14 14 4209 14 14 4224 14 14 4241 14 14 4256 14 14 4273 14 14 4288 8 14 4305 14 14 4320 14 14 4337 14 14 4096 14 8 4112 14 14 4128 14 14 4145 14 14 4160 14 14 4177 14 14 4192 14 14 4209 14 14 4224 14 14 4241 14 14 4256 14 14 4273 14 14 4288 -1 4288 > "$work/expected-adaptive-relative-actors"
+run_guest "$work" "$work/adaptive-relative-actors.atto" > "$work/actual-adaptive-relative-actors"
+diff -u "$work/expected-adaptive-relative-actors" "$work/actual-adaptive-relative-actors"
+echo "EXECUTED_JVM adaptive relative actors=2 tasks=192 outputs=292"
