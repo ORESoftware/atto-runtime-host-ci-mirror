@@ -1,0 +1,53 @@
+name: Forge partitioned reward decay native parity
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  forge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact source and partition bounded test-only harness
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git hash-object src/reward-decay.atto)" = e0a8eb3b23d2a892bbcfc3771f549288f93dca0b
+          test "$(git hash-object tests/reward-decay-boundaries.atto)" = d35df374af94ddc6e18699b39a8afa032c87bd25
+          mkdir "$RUNNER_TEMP/decay-parts"
+          node scripts/forge-decay-partition.mjs "$RUNNER_TEMP/decay-parts"
+      - name: Build exact pinned public Forge restricted compiler
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0
+          git init "$RUNNER_TEMP/compiler"
+          git -C "$RUNNER_TEMP/compiler" -c credential.helper= fetch --no-tags --depth=1 https://github.com/atto-lang/atto-source.forge.git 0522a906b2f548a406348a78b2e92f96e78b4404
+          git -C "$RUNNER_TEMP/compiler" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/compiler" rev-parse HEAD)" = 0522a906b2f548a406348a78b2e92f96e78b4404
+          test "$(git -C "$RUNNER_TEMP/compiler" rev-parse 'HEAD^{tree}')" = 6777c7536997a74b72501c3bf09ff8e4e3e868f1
+          cmake -S "$RUNNER_TEMP/compiler" -B "$RUNNER_TEMP/build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/build" --target forge_scalar -j2
+          sha256sum "$RUNNER_TEMP/build/forge_scalar"
+      - name: Compile and execute each unchanged-kernel partition at O0 and O2
+        run: |
+          set -euo pipefail
+          for batch in {0..7}; do
+            dir="$RUNNER_TEMP/decay-parts"
+            timeout 120 "$RUNNER_TEMP/build/forge_scalar" "$dir/batch-$batch.atto" -o "$dir/batch-$batch.cpp"
+            for opt in 0 2; do
+              exe="$dir/batch-$batch-O$opt"
+              c++ -std=c++20 -Wall -Wextra -Werror "-O$opt" "-I$RUNNER_TEMP/compiler/include" "$dir/batch-$batch.cpp" -o "$exe"
+              sha256sum "$exe"
+              test "$(timeout 120 "$exe")" = 0
+              echo "EXECUTED_FORGE_DECAY batch=$batch optimization=$opt checks=16"
+            done
+          done
+          echo "EXECUTED_FORGE_DECAY total=256 checks across two optimization levels"
