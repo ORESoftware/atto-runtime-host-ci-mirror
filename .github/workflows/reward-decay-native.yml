@@ -1,0 +1,116 @@
+name: Reward decay native and independent backend parity
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  llvm-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Build pinned public LLVM compiler and auditor
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse 'HEAD^{tree}'
+          git diff --exit-code HEAD
+          export GIT_TERMINAL_PROMPT=0
+          git init "$RUNNER_TEMP/atto-llvm"
+          git -C "$RUNNER_TEMP/atto-llvm" -c credential.helper= fetch --no-tags --depth=1 https://github.com/atto-lang/atto-source.llvm.git 5ecc6e65f82a093790495217dc1c1fff0f3c8416
+          git -C "$RUNNER_TEMP/atto-llvm" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/atto-llvm" rev-parse HEAD)" = "5ecc6e65f82a093790495217dc1c1fff0f3c8416"
+          git -C "$RUNNER_TEMP/atto-llvm" rev-parse 'HEAD^{tree}'
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang llvm-dev lld cmake ninja-build nodejs
+          cmake -G Ninja -S "$RUNNER_TEMP/atto-llvm" -B "$RUNNER_TEMP/atto-build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DLLVM_DIR="$(llvm-config --cmakedir)"
+          cmake --build "$RUNNER_TEMP/atto-build" --target oreslang-llvmc oreslang-no-gc-ir-audit-build --parallel 2
+      - name: Execute reward decay as native ELF at O0 and O2
+        run: |
+          set -euo pipefail
+          export ORESLANG_LLVMC="$RUNNER_TEMP/atto-build/oreslang-llvmc"
+          export ORES_NO_GC_IR_AUDIT="$RUNNER_TEMP/atto-build/oreslang-no-gc-ir-audit"
+          export ATTO_LLVM_ROOT="$RUNNER_TEMP/atto-llvm"
+          bash scripts/qualify-decay-llvm.sh
+      - name: Fetch pinned public Wasm bridge
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0
+          git init "$RUNNER_TEMP/atto-wasm"
+          git -C "$RUNNER_TEMP/atto-wasm" -c credential.helper= fetch --no-tags --depth=1 https://github.com/atto-lang/atto-source.wasm.git 88458d9daedcd8b9dc4ea1a284cbdc6a189d22bf
+          git -C "$RUNNER_TEMP/atto-wasm" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/atto-wasm" rev-parse HEAD)" = "88458d9daedcd8b9dc4ea1a284cbdc6a189d22bf"
+          git -C "$RUNNER_TEMP/atto-wasm" rev-parse 'HEAD^{tree}'
+          node --version
+      - name: Execute same reward decay source via real Wasm bridge
+        run: |
+          set -euo pipefail
+          export ORESLANG_LLVMC="$RUNNER_TEMP/atto-build/oreslang-llvmc"
+          export ATTO_WASM_ROOT="$RUNNER_TEMP/atto-wasm"
+          timeout 180 node scripts/qualify-decay-wasm.mjs
+
+  independent:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - backend: rust
+            repo: atto-source.rs
+            commit: ceb4adf4f2be69348e77d38fca2dbc0049ae135e
+            tree: cbb45f75b4dee227ff8f83d377b9c7815a2dc836
+          - backend: forge
+            repo: atto-source.forge
+            commit: 0522a906b2f548a406348a78b2e92f96e78b4404
+            tree: 6777c7536997a74b72501c3bf09ff8e4e3e868f1
+          - backend: cranelift
+            repo: atto-source.cranelift
+            commit: 0912ba68258c329e81e9970659c9f4431ebc04e5
+            tree: c8fc5e2f58eb07865562af71ff2bebc0d652ad90
+          - backend: net
+            repo: atto-source.net
+            commit: 447461891857ec54568dbca029a197b2fdb7a8af
+            tree: abe59928c0737f8bd59299ad763065ab50b9078a
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Pin exact application and compiler trees
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          COMPILER_REPO: ${{ matrix.repo }}
+          COMPILER_HEAD: ${{ matrix.commit }}
+          COMPILER_TREE: ${{ matrix.tree }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git hash-object src/reward-decay.atto)" = e0a8eb3b23d2a892bbcfc3771f549288f93dca0b
+          cat src/reward-decay.atto tests/reward-decay-boundaries.atto > "$RUNNER_TEMP/decay.atto"
+          sha256sum "$RUNNER_TEMP/decay.atto"
+          export GIT_TERMINAL_PROMPT=0
+          git init "$RUNNER_TEMP/compiler"
+          git -C "$RUNNER_TEMP/compiler" -c credential.helper= fetch --no-tags --depth=1 "https://github.com/atto-lang/$COMPILER_REPO.git" "$COMPILER_HEAD"
+          git -C "$RUNNER_TEMP/compiler" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/compiler" rev-parse HEAD)" = "$COMPILER_HEAD"
+          test "$(git -C "$RUNNER_TEMP/compiler" rev-parse 'HEAD^{tree}')" = "$COMPILER_TREE"
+          git -C "$RUNNER_TEMP/compiler" rev-parse HEAD 'HEAD^{tree}'
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        if: matrix.backend == 'net'
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install NativeAOT prerequisites
+        if: matrix.backend == 'net'
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev binutils
+      - name: Execute compiled decay boundary corpus
+        env:
+          BACKEND: ${{ matrix.backend }}
+        run: bash scripts/qualify-decay-native.sh "$BACKEND" "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/decay.atto"
