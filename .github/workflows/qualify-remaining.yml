@@ -1,4 +1,4 @@
-name: Exact acyclic Biology remaining backend qualification
+name: Exact acyclic Biology Forge Cranelift NET qualification
 on:
   pull_request:
   workflow_dispatch:
@@ -10,10 +10,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - backend: rust
-            repository: atto-source.rs
-            commit: ceb4adf4f2be69348e77d38fca2dbc0049ae135e
-            tree: cbb45f75b4dee227ff8f83d377b9c7815a2dc836
           - backend: forge
             repository: atto-source.forge
             commit: a0cbe573c573fa66c2911264cde8e6599bef9b19

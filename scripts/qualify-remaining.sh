@@ -62,10 +62,10 @@ C
   net)
     cd "$compiler"
     dotnet --version
-    bash scripts/publish-linux.sh "$guest" "$work/publish"
-    test -x "$work/publish/linux-x64/oreslang-app"
-    sha256sum "$work/publish/linux-x64/oreslang-app"
-    test "$(timeout 120 "$work/publish/linux-x64/oreslang-app")" = 0
+    bash scripts/publish-linux.sh "$guest" "artifacts/biology-acyclic"
+    test -x "artifacts/biology-acyclic/linux-x64/oreslang-app"
+    sha256sum "artifacts/biology-acyclic/linux-x64/oreslang-app"
+    test "$(timeout 120 "artifacts/biology-acyclic/linux-x64/oreslang-app")" = 0
     ;;
   *) exit 2 ;;
 esac
