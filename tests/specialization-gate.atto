@@ -1,0 +1,32 @@
+// Compare to independent subtraction oracle, including tight boundary cases.
+fnc check_gate(int a, int b, int t): bool {
+    val result: int = specialization_gate(a,b,t);
+    if a < 0 || a > 256 || b < 0 || b > 256 || t < 1 || t > 8 then return result == -1; fi
+    if b - a >= t then return result == 1; fi
+    return result == 0;
+}
+pub fnc main(): int {
+    for (let a = 0; a <= 256; a = a + 16) {
+        for (let b = 0; b <= 256; b = b + 16) {
+            for (let t = 1; t <= 8; t = t + 1) {
+                if check_gate(a,b,t) == false then return 1; fi
+            }
+        }
+    }
+    for (let a = 0; a <= 256; a = a + 1) {
+        for (let t = 1; t <= 8; t = t + 1) {
+            for (let offset = -1; offset <= 1; offset = offset + 1) {
+                if check_gate(a,a+t+offset,t) == false then return 2; fi
+            }
+        }
+    }
+    if specialization_gate(-1,0,1) != -1 then return 3; fi
+    if specialization_gate(257,0,1) != -1 then return 4; fi
+    if specialization_gate(0,-1,1) != -1 then return 5; fi
+    if specialization_gate(0,257,1) != -1 then return 6; fi
+    if specialization_gate(0,256,0) != -1 then return 7; fi
+    if specialization_gate(0,256,9) != -1 then return 8; fi
+    if specialization_gate(9223372036854775807,0,1) != -1 then return 9; fi
+    if specialization_gate(0,0,9223372036854775807) != -1 then return 10; fi
+    return 0;
+}
