@@ -1,0 +1,63 @@
+// The trusted routine owns both concrete handles. Genomes are derived,
+// not manufactured by child messages. First child admits roles 0/1,
+// grandchild admits only role 1; both reject all other role outputs.
+pub async routine main(): void {
+    val root: int = genome.pack(0,7,4,4,2);
+    val child: int = genome.inherit(root,3,0,1);
+    val grand: int = genome.inherit(child,2,0,1);
+    val a = spawn GenomeRewardCell();
+    val b = spawn GenomeRewardCell();
+    await a.get_ready();
+    await b.get_ready();
+    a.send(1);
+    val invalid = (await a.outputs.next()).value.unwrap();
+    stdio.stdout.write(invalid.value);
+    stdio.stdout.write("\n");
+    a.send(child);
+    b.send(grand);
+    val ar = (await a.outputs.next()).value.unwrap();
+    val br = (await b.outputs.next()).value.unwrap();
+    stdio.stdout.write(ar.value);
+    stdio.stdout.write("\n");
+    stdio.stdout.write(br.value);
+    a.send(root);
+    b.send(root);
+    val ax = (await a.outputs.next()).value.unwrap();
+    val bx = (await b.outputs.next()).value.unwrap();
+    stdio.stdout.write("\n");
+    stdio.stdout.write(ax.value);
+    stdio.stdout.write("\n");
+    stdio.stdout.write(bx.value);
+    stdio.stdout.write("\n");
+    a.send(-1);
+    b.send(-1);
+    val am = (await a.outputs.next()).value.unwrap();
+    val bm = (await b.outputs.next()).value.unwrap();
+    stdio.stdout.write(am.value);
+    stdio.stdout.write("\n");
+    stdio.stdout.write(bm.value);
+    stdio.stdout.write("\n");
+    a.send(-2);
+    b.send(-2);
+    val av = (await a.outputs.next()).value.unwrap();
+    val bv = (await b.outputs.next()).value.unwrap();
+    stdio.stdout.write(av.value);
+    stdio.stdout.write("\n");
+    stdio.stdout.write(bv.value);
+    stdio.stdout.write("\n");
+    for (let i = 0; i < 32; i = i + 1) {
+        a.send(2);
+        b.send(3);
+        val x = (await a.outputs.next()).value.unwrap();
+        val y = (await b.outputs.next()).value.unwrap();
+        stdio.stdout.write(x.value);
+        stdio.stdout.write("\n");
+        stdio.stdout.write(y.value);
+        stdio.stdout.write("\n");
+    }
+    a.send(-5);
+    b.send(-5);
+    await a.get_done();
+    await b.get_done();
+    return;
+}
