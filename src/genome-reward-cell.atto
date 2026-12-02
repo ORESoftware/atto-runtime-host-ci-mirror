@@ -1,0 +1,74 @@
+// Private supervisor must bind the first valid genome. This mailbox protocol
+// is not authentication; do not expose the handle to untrusted callers.
+// Once initialized, genome data cannot be replaced. No spawn authority.
+pub define actor GenomeRewardCell as
+    let int mask;
+    let int magnitude;
+    let int a;
+    let int b;
+    let int c;
+    let int phase;
+
+    on_start(): void {
+        self.mask = 0;
+        self.magnitude = 0;
+        self.a = 0;
+        self.b = 0;
+        self.c = 0;
+        self.phase = 0;
+        return;
+    }
+
+    receive(ActorMail<int> mail): void {
+        if mail.value == -5 then
+            self.end();
+            return;
+        fi
+        if self.mask == 0 then
+            val word: int = mail.value;
+            if genome.valid(word) == false then
+                self.send(-1);
+                return;
+            fi
+            self.mask = word / 1024 - 8 * (word / 8192);
+            self.magnitude = 1 + word / 16 - 8 * (word / 128);
+            self.send(0);
+            return;
+        fi
+        if mail.value == -1 then
+            val mask: int = self.mask;
+            self.send(mask);
+            return;
+        fi
+        if mail.value == -2 then
+            val magnitude: int = self.magnitude;
+            self.send(magnitude);
+            return;
+        fi
+        if mail.value < 1 || mail.value > 3 then
+            self.send(-1);
+            return;
+        fi
+        val chosen: int = learning.genome_role_select(self.mask,self.a,self.b,self.c,self.phase);
+        if chosen < 0 then
+            self.send(-2);
+            return;
+        fi
+        let delta: int = 0 - self.magnitude;
+        if chosen + 1 == mail.value then delta = self.magnitude; fi
+        self.phase = reward.reward_next_phase(self.phase);
+        if chosen == 0 then
+            self.a = reward.reward_update(self.a,delta);
+            self.send(8);
+            return;
+        fi
+        if chosen == 1 then
+            self.b = reward.reward_update(self.b,delta);
+            self.send(14);
+            return;
+        fi
+        self.c = reward.reward_update(self.c,delta);
+        self.send(49);
+        return;
+    }
+end
