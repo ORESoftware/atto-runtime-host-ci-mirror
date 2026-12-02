@@ -256,3 +256,12 @@ cat src/genome-learning.atto src/specialization-gate.atto src/inherited-speciali
 sha256sum "$work/inherited-specialization-test.atto"
 run_guest "$work" "$work/inherited-specialization-test.atto"
 echo "EXECUTED_JVM inherited specialization matrix=96768 adjacent=408 negative=8"
+
+{ printf '%s\n' 'define module learning as'; cat src/genome-learning.atto src/specialization-gate.atto src/inherited-specialization.atto; printf '\n%s\n' 'end'; } > "$work/margin-learning.atto"
+printf '%s\n' 'import module genome from "./genome.atto";' 'import module reward from "./reward.atto";' 'import module learning from "./margin-learning.atto";' > "$work/margin-reward-actors.atto"
+cat src/margin-reward-cell.atto tests/margin-reward-actors.atto >> "$work/margin-reward-actors.atto"
+sha256sum "$work/margin-reward-actors.atto" "$work/genome.atto" "$work/reward.atto" "$work/margin-learning.atto"
+printf '%s\n' 0 0 1 8 8 8 14 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 8 14 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 8 14 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 -1 -1 1 8 0 1 > "$work/expected-margin-reward-actors"
+run_guest "$work" "$work/margin-reward-actors.atto" > "$work/actual-margin-reward-actors"
+diff -u "$work/expected-margin-reward-actors" "$work/actual-margin-reward-actors"
+echo "EXECUTED_JVM margin reward actors=2 tasks=96 outputs=106"
