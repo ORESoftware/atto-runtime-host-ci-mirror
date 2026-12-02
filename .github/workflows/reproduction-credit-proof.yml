@@ -1,0 +1,28 @@
+name: Reproduction credit abstract SMT
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Replay reproduction conservation obligations
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse 'HEAD^{tree}'
+          git hash-object proofs/reproduction-credit.smt2 src/reproduction_budget.atto tests/reproduction-budget.atto
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends z3
+          z3 -T:30 proofs/reproduction-credit.smt2 | tee "$RUNNER_TEMP/reproduction.actual"
+          printf '%s\n' unsat unsat unsat unsat unsat unsat unsat unsat sat sat > "$RUNNER_TEMP/reproduction.expected"
+          diff -u "$RUNNER_TEMP/reproduction.expected" "$RUNNER_TEMP/reproduction.actual"
