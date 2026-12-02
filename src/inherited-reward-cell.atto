@@ -1,0 +1,47 @@
+// Closed-world pilot: immutable compile-time child genome, not dynamic spawn binding.
+// Parent pack(0,7,4,4,2), child inherit(parent,3,0,0) = 11697.
+// Only the generalist and analyst are in the inherited repertoire.
+pub define actor InheritedRewardCell as
+    val int inheritedGenome = 11697;
+    let int generalist;
+    let int analyst;
+    let int observer;
+    let int phase;
+    on_start(): void {
+        self.generalist = 0;
+        self.analyst = 0;
+        self.observer = 0;
+        self.phase = 0;
+        return;
+    }
+    receive(ActorMail<int> mail): void {
+        if mail.value == -5 then self.end(); return; fi
+        if mail.value == -6 then self.send(self.inheritedGenome); return; fi
+        if mail.value == -7 then self.send(self.phase); return; fi
+        if mail.value == -8 then self.send(self.generalist); return; fi
+        if mail.value == -9 then self.send(self.analyst); return; fi
+        if mail.value == -10 then self.send(self.observer); return; fi
+        if mail.value < 1 || mail.value > 3 then self.send(-1); return; fi
+        val word: int = self.inheritedGenome;
+        if genome.valid(word) == false then self.send(-2); return; fi
+        val mask: int = word / 1024 - 8 * (word / 8192);
+        val chosen: int = selection.genome_role_select(mask,self.generalist,self.analyst,self.observer,self.phase);
+        if selection.genome_role_allowed(mask,chosen) == false then self.send(-2); return; fi
+        let delta: int = -4;
+        if chosen + 1 == mail.value then delta = 4; fi
+        self.phase = reward.reward_next_phase(self.phase);
+        if chosen == 0 then
+            self.generalist = reward.reward_update(self.generalist,delta);
+            self.send(8);
+            return;
+        fi
+        if chosen == 1 then
+            self.analyst = reward.reward_update(self.analyst,delta);
+            self.send(14);
+            return;
+        fi
+        // Unreachable for this fixed inherited repertoire; retain fail-closed guard.
+        self.send(-2);
+        return;
+    }
+end
