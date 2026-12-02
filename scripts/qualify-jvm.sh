@@ -199,3 +199,12 @@ cp tests/reproduction-budget.atto "$work/reproduction-budget-guest.atto"
 sha256sum "$work/reproduction_budget.atto" "$work/reproduction-budget-guest.atto"
 run_guest "$work" "$work/reproduction-budget-guest.atto"
 echo "EXECUTED_JVM reproduction budget matrix=16384 stale-controls=16384 root-spends=63"
+
+# Trusted supervisor exercises bounded delegated reproduction against actual handles.
+printf '%s\n' 'import module genome from "./genome.atto";' 'import module reproduction_budget from "./reproduction_budget.atto";' 'import module reproductive_ledger from "./reproductive_ledger.atto";' > "$work/delegated-lineage-test.atto"
+cat src/autonomous.atto tests/delegated-child-lineage.atto >> "$work/delegated-lineage-test.atto"
+sha256sum "$work/delegated-lineage-test.atto" "$work/genome.atto" "$work/reproductive_ledger.atto" "$work/reproduction_budget.atto"
+printf '%s\n' 64 1 0 15806 10 11 64 0 1 23997 10 11 -3 -3 -3 -2 258 12 13 0 12 13 -6 -6 258 > "$work/expected-delegated-lineage"
+run_guest "$work" "$work/delegated-lineage-test.atto" > "$work/actual-delegated-lineage"
+diff -u "$work/expected-delegated-lineage" "$work/actual-delegated-lineage"
+echo "EXECUTED_JVM delegated lineage children=2 outputs=25"
