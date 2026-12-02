@@ -1,0 +1,61 @@
+fnc margin_trace(int value): void {
+    stdio.stdout.write(value);
+    stdio.stdout.write("\n");
+    return;
+}
+pub async routine main(): void {
+    val rootLow: int = genome.pack(0,3,1,1,2);
+    val rootHigh: int = genome.pack(0,3,8,1,2);
+    val low: int = genome.inherit(rootLow,3,0,0);
+    val high: int = genome.inherit(rootHigh,3,0,0);
+    val a = spawn MarginRewardCell();
+    val b = spawn MarginRewardCell();
+    await a.get_ready();
+    await b.get_ready();
+    a.send(low);
+    b.send(high);
+    val ackA = (await a.outputs.next()).value.unwrap();
+    val ackB = (await b.outputs.next()).value.unwrap();
+    margin_trace(ackA.value);
+    margin_trace(ackB.value);
+    a.send(-3);
+    b.send(-3);
+    val thresholdA = (await a.outputs.next()).value.unwrap();
+    val thresholdB = (await b.outputs.next()).value.unwrap();
+    margin_trace(thresholdA.value);
+    margin_trace(thresholdB.value);
+    for (let i = 0; i < 48; i = i + 1) {
+        let task: int = 1;
+        if i >= 16 then task = 2; fi
+        if i >= 32 then task = 1; fi
+        a.send(task);
+        b.send(task);
+        val mailA = (await a.outputs.next()).value.unwrap();
+        val mailB = (await b.outputs.next()).value.unwrap();
+        margin_trace(mailA.value);
+        margin_trace(mailB.value);
+    }
+    a.send(high);
+    b.send(low);
+    val rejectedA = (await a.outputs.next()).value.unwrap();
+    val rejectedB = (await b.outputs.next()).value.unwrap();
+    margin_trace(rejectedA.value);
+    margin_trace(rejectedB.value);
+    a.send(-3);
+    b.send(-3);
+    val afterA = (await a.outputs.next()).value.unwrap();
+    val afterB = (await b.outputs.next()).value.unwrap();
+    margin_trace(afterA.value);
+    margin_trace(afterB.value);
+    a.send(-4);
+    b.send(-4);
+    val incumbentA = (await a.outputs.next()).value.unwrap();
+    val incumbentB = (await b.outputs.next()).value.unwrap();
+    margin_trace(incumbentA.value);
+    margin_trace(incumbentB.value);
+    a.send(-5);
+    b.send(-5);
+    await a.get_done();
+    await b.get_done();
+    return;
+}
