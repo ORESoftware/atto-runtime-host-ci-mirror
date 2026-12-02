@@ -1,0 +1,56 @@
+fnc exploration_reference(int streak): int {
+    if streak == 0 then return 16; fi
+    if streak == 1 then return 14; fi
+    if streak == 2 then return 12; fi
+    if streak == 3 then return 10; fi
+    if streak == 4 then return 8; fi
+    if streak == 5 then return 6; fi
+    return 4;
+}
+fnc exploration_distance(int period, int phase, int role): int {
+    if phase <= role then return role-phase; fi
+    return period-phase+role;
+}
+pub fnc main(): int {
+    for (let s = 0; s <= 8; s = s + 1) {
+        if exploration_period(s) != exploration_reference(s) then return 1; fi
+        if exploration_streak(s,1) != 0 then return 2; fi
+        if s < 8 then
+            if exploration_streak(s,0) != s+1 then return 3; fi
+        else
+            if exploration_streak(s,0) != 8 then return 4; fi
+        fi
+        for (let p = 4; p <= 16; p = p + 2) {
+            for (let f = 0; f < p; f = f + 1) {
+                val word: int = exploration_advance(p,f,s);
+                val np: int = word / 16;
+                val nf: int = word - 16*np;
+                if f == p-1 then
+                    if np != exploration_reference(s) || nf != 0 then return 5; fi
+                else
+                    if np != p || nf != f+1 then return 6; fi
+                fi
+                for (let r = 0; r < 3; r = r + 1) {
+                    val before: int = exploration_distance(p,f,r);
+                    val after: int = exploration_distance(np,nf,r);
+                    if before < 0 || before > 15 then return 7; fi
+                    if f == r then
+                        if after != p-1 then return 8; fi
+                    else
+                        if after != before-1 then return 9; fi
+                    fi
+                }
+            }
+        }
+    }
+    if exploration_period(-1) != -1 then return 10; fi
+    if exploration_period(9) != -1 then return 11; fi
+    if exploration_streak(0,2) != -1 then return 12; fi
+    if exploration_streak(9,1) != -1 then return 13; fi
+    if exploration_advance(5,0,0) != -1 then return 14; fi
+    if exploration_advance(4,4,0) != -1 then return 15; fi
+    if exploration_advance(4,-1,0) != -1 then return 16; fi
+    if exploration_advance(4,0,9) != -1 then return 17; fi
+    if exploration_advance(9223372036854775807,0,0) != -1 then return 18; fi
+    return 0;
+}
