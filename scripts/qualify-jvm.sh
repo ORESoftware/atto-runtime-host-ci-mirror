@@ -265,3 +265,8 @@ printf '%s\n' 0 0 1 8 8 8 14 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 1
 run_guest "$work" "$work/margin-reward-actors.atto" > "$work/actual-margin-reward-actors"
 diff -u "$work/expected-margin-reward-actors" "$work/actual-margin-reward-actors"
 echo "EXECUTED_JVM margin reward actors=2 tasks=96 outputs=106"
+
+cat src/reward.atto src/reward-decay.atto src/bounded-forgetting.atto tests/bounded-forgetting.atto > "$work/bounded-forgetting-test.atto"
+sha256sum "$work/bounded-forgetting-test.atto"
+run_guest "$work" "$work/bounded-forgetting-test.atto"
+echo "EXECUTED_JVM bounded forgetting rate_pairs=136 score_cases=34952 negative=6"
