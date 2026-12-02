@@ -39,6 +39,7 @@ jobs:
           export ATTO_LLVM_ROOT="$RUNNER_TEMP/atto-llvm"
           bash scripts/qualify-decay-llvm.sh
           bash scripts/qualify-specialization-llvm.sh
+          bash scripts/qualify-inherited-specialization-llvm.sh
       - name: Fetch pinned public Wasm bridge
         run: |
           set -euo pipefail
@@ -56,6 +57,7 @@ jobs:
           export ATTO_WASM_ROOT="$RUNNER_TEMP/atto-wasm"
           timeout 180 node scripts/qualify-decay-wasm.mjs
           timeout 180 node scripts/qualify-specialization-wasm.mjs
+          timeout 180 node scripts/qualify-inherited-specialization-wasm.mjs
 
   independent:
     strategy:
