@@ -1,0 +1,27 @@
+// Actual composition with existing reward_update and reward_decay functions.
+pub fnc main(): int {
+    for (let m = 1; m <= 8; m = m + 1) {
+        for (let r = 0; r <= 16; r = r + 1) {
+            val d: int = bounded_forgetting(m,r);
+            if d < 0 || d > r || d >= m then return 1; fi
+            if d < r && d != m - 1 then return 2; fi
+            for (let s = 0; s <= 256; s = s + 1) {
+                val f: int = reward_decay(s,d);
+                val gain: int = reward_update(f,m);
+                val loss: int = reward_update(f,0-m);
+                if f < 0 || f > s then return 3; fi
+                if gain < 0 || gain > 256 then return 4; fi
+                if s < 256 && gain <= s then return 5; fi
+                if s == 256 && gain != 256 then return 6; fi
+                if loss < 0 || loss > s then return 7; fi
+            }
+        }
+    }
+    if bounded_forgetting(0,0) != -1 then return 8; fi
+    if bounded_forgetting(9,0) != -1 then return 9; fi
+    if bounded_forgetting(1,-1) != -1 then return 10; fi
+    if bounded_forgetting(8,17) != -1 then return 11; fi
+    if bounded_forgetting(9223372036854775807,0) != -1 then return 12; fi
+    if bounded_forgetting(1,9223372036854775807) != -1 then return 13; fi
+    return 0;
+}
