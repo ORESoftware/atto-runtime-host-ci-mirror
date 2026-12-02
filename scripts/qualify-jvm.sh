@@ -213,3 +213,9 @@ cat src/genome-learning.atto tests/genome-learning.atto > "$work/genome-learning
 sha256sum "$work/genome-learning-test.atto"
 run_guest "$work" "$work/genome-learning-test.atto"
 echo "EXECUTED_JVM genome constrained learning cases=3024"
+
+printf '%s\n' 'import module genome from "./genome.atto";' > "$work/inherited-repertoire-test.atto"
+cat src/genome-learning.atto tests/inherited-repertoire.atto >> "$work/inherited-repertoire-test.atto"
+sha256sum "$work/inherited-repertoire-test.atto" "$work/genome.atto"
+run_guest "$work" "$work/inherited-repertoire-test.atto"
+echo "EXECUTED_JVM inherited repertoire chains=37 choices=15984 rejected=126"
