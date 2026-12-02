@@ -229,3 +229,11 @@ printf '%s\n' -1 0 0 -1 -1 3 2 5 6 8 14 14 14 14 14 14 14 14 14 14 14 14 14 14 1
 run_guest "$work" "$work/genome-reward-actors-test.atto" > "$work/actual-genome-reward-actors"
 diff -u "$work/expected-genome-reward-actors" "$work/actual-genome-reward-actors"
 echo "EXECUTED_JVM genome reward actors=2 tasks=64 outputs=73"
+
+printf '%s\n' 'import module genome from "./genome.atto";' 'import module reward from "./reward.atto";' 'import module learning from "./learning.atto";' > "$work/private-genome-owner.atto"
+cat src/genome-reward-cell.atto src/private-genome-owner.atto tests/private-genome-owner.atto >> "$work/private-genome-owner.atto"
+sha256sum "$work/private-genome-owner.atto" "$work/genome.atto" "$work/reward.atto" "$work/learning.atto"
+printf '%s\n' -3 -3 0 -3 -1 3 5 8 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 8 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 3 5 0 > "$work/expected-private-genome-owner"
+run_guest "$work" "$work/private-genome-owner.atto" > "$work/actual-private-genome-owner"
+diff -u "$work/expected-private-genome-owner" "$work/actual-private-genome-owner"
+echo "EXECUTED_JVM private genome owner children=1 tasks=32 outputs=42"
