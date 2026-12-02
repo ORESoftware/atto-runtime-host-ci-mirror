@@ -1,0 +1,85 @@
+// Trusted serialized test owner; not an autonomous spawning protocol.
+// Debit before reservation and never refund on failure. No runtime settlement
+// claims, no child-supplied authority, no inherited executable capabilities.
+fnc lineage_trace(int value): void {
+    stdio.stdout.write(value);
+    stdio.stdout.write("\n");
+    return;
+}
+
+pub async routine main(): void {
+    let mut Array<int> slots = reproductive_ledger.table_new();
+    val root: int = genome.pack(0,7,4,4,15);
+    let rootBudget: int = reproduction_budget.pack(0,2);
+    val planA: int = reproduction_budget.prepare(rootBudget,0,1);
+    if planA < 0 then
+        lineage_trace(-100);
+        return;
+    fi
+    rootBudget = reproduction_budget.parent_after(planA);
+    let childBudget: int = reproduction_budget.pack(0,reproduction_budget.child_after(planA));
+    lineage_trace(rootBudget);
+    lineage_trace(childBudget);
+    val indexA: int = reproductive_ledger.reserve(rt mut borrow slots,root,7,0,0);
+    lineage_trace(indexA);
+    if indexA != 0 then return; fi
+    val packedA: int = slots.get(indexA);
+    val genomeA: int = packedA / 524288;
+    lineage_trace(genomeA);
+    lineage_trace(reproductive_ledger.apply(rt mut borrow slots,indexA,indexA,1,2,false,false));
+    val a = spawn AutoMorphCell();
+    await a.get_ready();
+    lineage_trace(reproductive_ledger.apply(rt mut borrow slots,indexA,indexA,1,4,true,false));
+
+    // Reserve the next generation using the actual recorded child genome,
+    // not a caller-invented genome; the trusted supervisor owns both handles.
+    val planB: int = reproduction_budget.prepare(childBudget,0,0);
+    if planB < 0 then
+        a.send(-5);
+        await a.get_done();
+        lineage_trace(-101);
+        return;
+    fi
+    childBudget = reproduction_budget.parent_after(planB);
+    val grandchildBudget: int = reproduction_budget.pack(0,reproduction_budget.child_after(planB));
+    lineage_trace(childBudget);
+    lineage_trace(grandchildBudget);
+    val indexB: int = reproductive_ledger.reserve(rt mut borrow slots,genomeA,7,0,0);
+    lineage_trace(indexB);
+    if indexB != 1 then
+        a.send(-5);
+        await a.get_done();
+        return;
+    fi
+    val packedB: int = slots.get(indexB);
+    val genomeB: int = packedB / 524288;
+    lineage_trace(genomeB);
+    lineage_trace(reproductive_ledger.apply(rt mut borrow slots,indexB,indexB,1,2,false,false));
+    val b = spawn AutoMorphCell();
+    await b.get_ready();
+    lineage_trace(reproductive_ledger.apply(rt mut borrow slots,indexB,indexB,1,4,true,false));
+    // Every delegated credit is exhausted. Do not dispatch any more children.
+    lineage_trace(reproduction_budget.prepare(rootBudget,1,0));
+    lineage_trace(reproduction_budget.prepare(childBudget,1,0));
+    lineage_trace(reproduction_budget.prepare(grandchildBudget,0,0));
+    lineage_trace(reproduction_budget.prepare(rootBudget,0,0));
+    lineage_trace(reproductive_ledger.counts(rt mut borrow slots));
+
+    lineage_trace(reproductive_ledger.apply(rt mut borrow slots,indexA,indexA,1,7,false,false));
+    a.send(-5);
+    await a.get_done();
+    lineage_trace(reproductive_ledger.apply(rt mut borrow slots,indexA,indexA,1,8,true,false));
+    b.send(-1);
+    val reply = (await b.outputs.next()).value.unwrap();
+    val role: int = reply.value;
+    lineage_trace(role);
+    lineage_trace(reproductive_ledger.apply(rt mut borrow slots,indexB,indexB,1,7,false,false));
+    b.send(-5);
+    await b.get_done();
+    lineage_trace(reproductive_ledger.apply(rt mut borrow slots,indexB,indexB,1,8,true,false));
+    // Neither logical completion is an authenticated physical release.
+    lineage_trace(reproductive_ledger.apply(rt mut borrow slots,indexA,indexA,1,9,true,false));
+    lineage_trace(reproductive_ledger.apply(rt mut borrow slots,indexB,indexB,1,9,true,false));
+    lineage_trace(reproductive_ledger.counts(rt mut borrow slots));
+    return;
+}
