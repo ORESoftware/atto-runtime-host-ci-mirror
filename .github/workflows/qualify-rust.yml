@@ -1,4 +1,4 @@
-name: Exact acyclic Biology remaining backend qualification
+name: Exact acyclic Biology Rust backend qualification
 on:
   pull_request:
   workflow_dispatch:
@@ -14,18 +14,6 @@ jobs:
             repository: atto-source.rs
             commit: ceb4adf4f2be69348e77d38fca2dbc0049ae135e
             tree: cbb45f75b4dee227ff8f83d377b9c7815a2dc836
-          - backend: forge
-            repository: atto-source.forge
-            commit: a0cbe573c573fa66c2911264cde8e6599bef9b19
-            tree: 6319f6c8a37b0699250839d1bf8164c47ac2ca83
-          - backend: cranelift
-            repository: atto-source.cranelift
-            commit: 576a4879480ce782be30ee7b1ec6797fdf1d20aa
-            tree: 91b5f4d64b992c23a5de5c0aed6c22cefed3fecc
-          - backend: net
-            repository: atto-source.net
-            commit: 447461891857ec54568dbca029a197b2fdb7a8af
-            tree: abe59928c0737f8bd59299ad763065ab50b9078a
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -65,4 +53,4 @@ jobs:
       - name: Compile and execute original acyclic AttoLang guest
         env:
           BACKEND: ${{ matrix.backend }}
-        run: bash scripts/qualify-remaining.sh "$BACKEND" "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/acyclic.atto"
+        run: bash scripts/qualify-rust.sh "$BACKEND" "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/acyclic.atto"
