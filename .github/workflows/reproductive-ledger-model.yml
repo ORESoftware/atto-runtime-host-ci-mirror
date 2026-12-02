@@ -1,0 +1,26 @@
+name: Packed reproductive ledger finite-state model
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Execute exact abstract model and mutation controls
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD 'HEAD^{tree}'
+          git hash-object proofs/reproductive-ledger-interleavings.mjs src/reproductive_ledger.atto
+          node proofs/reproductive-ledger-interleavings.mjs | tee "$RUNNER_TEMP/model.json"
+          node -e 'const r=require(process.argv[1]); if(r.states!==771||r.attempts!==593670||r.mutationsKilled!==7)process.exit(1)' "$RUNNER_TEMP/model.json"
+          echo 'REPRODUCTIVE_LEDGER_MODEL_EXECUTED states=771 attempts=593670 mutants=7'
