@@ -188,6 +188,12 @@ sha256sum "$work/reproduction.atto" "$work/genome.atto" "$work/reproduction-gues
 run_guest "$work" "$work/reproduction-guest.atto"
 echo "EXECUTED_JVM reproduction credit matrix=4489 sequential=64"
 
+cp src/reproductive_ledger.atto "$work/"
+cp tests/reproductive-ledger.atto "$work/reproductive-ledger-guest.atto"
+sha256sum "$work/reproductive_ledger.atto" "$work/reproductive-ledger-guest.atto"
+run_guest "$work" "$work/reproductive-ledger-guest.atto"
+echo "EXECUTED_JVM reproductive ledger capacity=64 repeated_reservations=64 lifetime_budget=64"
+
 cp src/reproduction_budget.atto "$work/"
 cp tests/reproduction-budget.atto "$work/reproduction-budget-guest.atto"
 sha256sum "$work/reproduction_budget.atto" "$work/reproduction-budget-guest.atto"
