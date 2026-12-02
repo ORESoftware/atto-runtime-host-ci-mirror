@@ -1,0 +1,51 @@
+import module reproduction_budget from "./reproduction_budget.atto";
+fnc matrix(int epoch): bool {
+    for (let remaining = 0; remaining < 64; remaining = remaining + 1) {
+        val parent: int = reproduction_budget.pack(epoch, remaining);
+        if reproduction_budget.valid(parent) == false then return false; fi
+        for (let grant = 0; grant < 64; grant = grant + 1) {
+            val actual: int = reproduction_budget.prepare(parent, epoch, grant);
+            if epoch == 65535 then
+                if actual != -4 then return false; fi
+            else
+                if grant >= remaining then
+                    if actual != -3 then return false; fi
+                else
+                    val next: int = reproduction_budget.parent_after(actual);
+                    val child: int = reproduction_budget.child_after(actual);
+                    if next != (epoch + 1) * 64 + remaining - grant - 1 then return false; fi
+                    if child != grant then return false; fi
+                    if reproduction_budget.prepare(next, epoch, grant) != -2 then return false; fi
+                    if next - (epoch + 1) * 64 + child + 1 != remaining then return false; fi
+                fi
+            fi
+            if reproduction_budget.prepare(parent, epoch - 1, grant) != -2 then return false; fi
+        }
+    }
+    return true;
+}
+pub fnc main(): int {
+    if matrix(0) == false then return 1; fi
+    if matrix(1) == false then return 2; fi
+    if matrix(65534) == false then return 3; fi
+    if matrix(65535) == false then return 4; fi
+    if reproduction_budget.pack(-1,0) != -1 then return 5; fi
+    if reproduction_budget.pack(65536,0) != -1 then return 6; fi
+    if reproduction_budget.pack(0,64) != -1 then return 7; fi
+    if reproduction_budget.prepare(-1,0,0) != -1 then return 8; fi
+    if reproduction_budget.prepare(4194304,0,0) != -1 then return 9; fi
+    if reproduction_budget.prepare(63,0,-1) != -1 then return 10; fi
+    if reproduction_budget.prepare(63,0,64) != -1 then return 11; fi
+    if reproduction_budget.parent_after(-1) != -1 then return 12; fi
+    if reproduction_budget.child_after(268435456) != -1 then return 13; fi
+    // A 63-credit root may make at most 63 zero-credit children.
+    let budget: int = reproduction_budget.pack(0,63);
+    for (let i = 0; i < 63; i = i + 1) {
+        val plan: int = reproduction_budget.prepare(budget,i,0);
+        if plan < 0 then return 14; fi
+        if reproduction_budget.child_after(plan) != 0 then return 15; fi
+        budget = reproduction_budget.parent_after(plan);
+    }
+    if reproduction_budget.prepare(budget,63,0) != -3 then return 16; fi
+    return 0;
+}

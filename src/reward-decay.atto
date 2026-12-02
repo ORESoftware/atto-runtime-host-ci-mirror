@@ -1,0 +1,10 @@
+// Explicit, bounded forgetting. The trusted caller selects decay 0..16.
+// Nonnegative result is the next score; -1 denotes invalid input.
+pub fnc reward_decay(int score, int amount): int {
+    if score < 0 then return -1; fi
+    if score > 256 then return -1; fi
+    if amount < 0 then return -1; fi
+    if amount > 16 then return -1; fi
+    if score < amount then return 0; fi
+    return score - amount;
+}
