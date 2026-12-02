@@ -229,3 +229,12 @@ printf '%s\n' -1 0 0 -1 -1 3 2 5 6 8 14 14 14 14 14 14 14 14 14 14 14 14 14 14 1
 run_guest "$work" "$work/genome-reward-actors-test.atto" > "$work/actual-genome-reward-actors"
 diff -u "$work/expected-genome-reward-actors" "$work/actual-genome-reward-actors"
 echo "EXECUTED_JVM genome reward actors=2 tasks=64 outputs=73"
+
+{ printf '%s\n' 'define module selection as'; cat src/genome-learning.atto; printf '\n%s\n' 'end'; } > "$work/selection.atto"
+printf '%s\n' 'import module genome from "./genome.atto";' 'import module selection from "./selection.atto";' 'import module reward from "./reward.atto";' > "$work/inherited-reward-actors.atto"
+cat src/inherited-reward-cell.atto tests/inherited-reward-actors.atto >> "$work/inherited-reward-actors.atto"
+sha256sum "$work/inherited-reward-actors.atto" "$work/genome.atto" "$work/selection.atto" "$work/reward.atto"
+printf '%s\n' 11697 11697 11697 8 8 14 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 8 14 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 8 8 8 14 14 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 -1 -1 11697 11697 0 0 0 0 0 0 0 0 > "$work/expected-inherited-reward-actors"
+run_guest "$work" "$work/inherited-reward-actors.atto" > "$work/actual-inherited-reward-actors"
+diff -u "$work/expected-inherited-reward-actors" "$work/actual-inherited-reward-actors"
+echo "EXECUTED_JVM inherited reward actors=2 tasks=96 outputs=111"
