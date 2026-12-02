@@ -1,4 +1,4 @@
-name: Reproduction credit abstract SMT
+name: Delegated reproduction credit abstract SMT
 on:
   pull_request:
   workflow_dispatch:
