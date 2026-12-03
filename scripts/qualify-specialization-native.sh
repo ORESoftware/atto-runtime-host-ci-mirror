@@ -25,7 +25,8 @@ JS
     bash scripts/publish-linux.sh "$guest" artifacts/biology-specialization
     test -x artifacts/biology-specialization/linux-x64/oreslang-app
     sha256sum artifacts/compiler/linux-x64/oresnet artifacts/biology-specialization/linux-x64/oreslang-app
-    test "$(timeout 120 artifacts/biology-specialization/linux-x64/oreslang-app)" = 0
+    result=$(timeout 120 artifacts/biology-specialization/linux-x64/oreslang-app)
+    test "$result" = 0
     echo "EXECUTED_NET_NATIVEAOT specialization checks=128"
     ;;
   *) exit 2 ;;
