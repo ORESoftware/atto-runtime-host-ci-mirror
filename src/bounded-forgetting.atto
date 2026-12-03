@@ -1,0 +1,10 @@
+// Opt-in forgetting bound: do not let decay cancel every positive reward.
+// Reward magnitude 1..8, requested decay 0..16. Not a genome wire change.
+pub fnc bounded_forgetting(int magnitude, int requested): int {
+    if magnitude < 1 then return -1; fi
+    if magnitude > 8 then return -1; fi
+    if requested < 0 then return -1; fi
+    if requested > 16 then return -1; fi
+    if requested < magnitude then return requested; fi
+    return magnitude - 1;
+}

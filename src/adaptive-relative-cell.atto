@@ -1,0 +1,127 @@
+// Private supervisor must bind the first valid genome. This mailbox protocol
+// is not authentication; do not expose the handle to untrusted callers.
+// Once initialized, genome data cannot be replaced. No spawn authority.
+pub define actor AdaptiveRelativeCell as
+    let int mask;
+    let int magnitude;
+    let int effectiveDecay;
+    let int threshold;
+    let int incumbent;
+    let int a;
+    let int b;
+    let int c;
+    let int phase;
+    let int period;
+    let int streak;
+
+    on_start(): void {
+        self.mask = 0;
+        self.magnitude = 0;
+        self.effectiveDecay = 0;
+        self.threshold = 0;
+        self.incumbent = -1;
+        self.a = 0;
+        self.b = 0;
+        self.c = 0;
+        self.phase = 0;
+        self.period = 16;
+        self.streak = 0;
+        return;
+    }
+
+    receive(ActorMail<int> mail): void {
+        if mail.value == -5 then
+            self.end();
+            return;
+        fi
+        if self.mask == 0 then
+            val word: int = mail.value;
+            if genome.valid(word) == false then
+                self.send(-1);
+                return;
+            fi
+            self.mask = word / 1024 - 8 * (word / 8192);
+            self.magnitude = 1 + word / 16 - 8 * (word / 128);
+            self.threshold = 1 + word / 128 - 8 * (word / 1024);
+            self.effectiveDecay = forgetting.bounded_forgetting(self.magnitude,3);
+            self.send(0);
+            return;
+        fi
+        if mail.value == -1 then
+            val mask: int = self.mask;
+            self.send(mask);
+            return;
+        fi
+        if mail.value == -2 then
+            val magnitude: int = self.magnitude;
+            self.send(magnitude);
+            return;
+        fi
+        if mail.value == -3 then
+            val threshold: int = self.threshold;
+            self.send(threshold);
+            return;
+        fi
+        if mail.value == -4 then
+            val role: int = self.incumbent;
+            self.send(role);
+            return;
+        fi
+        if mail.value == -6 then
+            val score: int = self.a;
+            self.send(score);
+            return;
+        fi
+        if mail.value == -7 then
+            val rate: int = self.effectiveDecay;
+            self.send(rate);
+            return;
+        fi
+        if mail.value == -8 then
+            val clockWord: int = 256*self.period + 16*self.phase + self.streak;
+            self.send(clockWord);
+            return;
+        fi
+        if mail.value < 1 || mail.value > 3 then
+            self.send(-1);
+            return;
+        fi
+        val chosen: int = learning.inherited_specialization(self.mask,self.threshold,self.incumbent,self.a,self.b,self.c,self.phase);
+        if chosen < 0 then
+            self.send(-2);
+            return;
+        fi
+        let success: int = 0;
+        let delta: int = 0 - self.magnitude;
+        if chosen + 1 == mail.value then
+            success = 1;
+            delta = self.magnitude;
+        fi
+        val nextStreak: int = clock.exploration_streak(self.streak,success);
+        val nextClock: int = clock.exploration_advance(self.period,self.phase,nextStreak);
+        if nextClock < 0 then
+            self.send(-2);
+            return;
+        fi
+        self.incumbent = chosen;
+        self.streak = nextStreak;
+        self.period = nextClock / 16;
+        self.phase = nextClock - 16*(nextClock / 16);
+        self.a = decay.reward_decay(self.a,self.effectiveDecay);
+        self.b = decay.reward_decay(self.b,self.effectiveDecay);
+        self.c = decay.reward_decay(self.c,self.effectiveDecay);
+        if chosen == 0 then
+            self.a = reward.reward_update(self.a,delta);
+            self.send(8);
+            return;
+        fi
+        if chosen == 1 then
+            self.b = reward.reward_update(self.b,delta);
+            self.send(14);
+            return;
+        fi
+        self.c = reward.reward_update(self.c,delta);
+        self.send(49);
+        return;
+    }
+end
