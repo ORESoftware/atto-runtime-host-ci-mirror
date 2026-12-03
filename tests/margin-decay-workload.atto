@@ -1,0 +1,67 @@
+// Compare the same inherited genomes under existing and opt-in decay policy.
+fnc trace_value(int value): void {
+    stdio.stdout.write(value);
+    stdio.stdout.write("\n");
+    return;
+}
+pub async routine main(): void {
+    val low: int = genome.inherit(genome.pack(0,3,1,4,2),3,0,0);
+    val high: int = genome.inherit(genome.pack(0,3,8,4,2),3,0,0);
+    val a = spawn MarginRewardCell();
+    val b = spawn MarginDecayRewardCell();
+    val c = spawn MarginRewardCell();
+    val d = spawn MarginDecayRewardCell();
+    await a.get_ready();
+    await b.get_ready();
+    await c.get_ready();
+    await d.get_ready();
+    a.send(low);
+    b.send(low);
+    c.send(high);
+    d.send(high);
+    val inita = (await a.outputs.next()).value.unwrap();
+    trace_value(inita.value);
+    val initb = (await b.outputs.next()).value.unwrap();
+    trace_value(initb.value);
+    val initc = (await c.outputs.next()).value.unwrap();
+    trace_value(initc.value);
+    val initd = (await d.outputs.next()).value.unwrap();
+    trace_value(initd.value);
+    for (let i = 0; i < 96; i = i + 1) {
+        let task: int = 1;
+        if i >= 32 then task = 2; fi
+        a.send(task);
+        b.send(task);
+        c.send(task);
+        d.send(task);
+        val maila = (await a.outputs.next()).value.unwrap();
+        trace_value(maila.value);
+        val mailb = (await b.outputs.next()).value.unwrap();
+        trace_value(mailb.value);
+        val mailc = (await c.outputs.next()).value.unwrap();
+        trace_value(mailc.value);
+        val maild = (await d.outputs.next()).value.unwrap();
+        trace_value(maild.value);
+    }
+    a.send(-4);
+    b.send(-4);
+    c.send(-4);
+    d.send(-4);
+    val rolea = (await a.outputs.next()).value.unwrap();
+    trace_value(rolea.value);
+    val roleb = (await b.outputs.next()).value.unwrap();
+    trace_value(roleb.value);
+    val rolec = (await c.outputs.next()).value.unwrap();
+    trace_value(rolec.value);
+    val roled = (await d.outputs.next()).value.unwrap();
+    trace_value(roled.value);
+    a.send(-5);
+    await a.get_done();
+    b.send(-5);
+    await b.get_done();
+    c.send(-5);
+    await c.get_done();
+    d.send(-5);
+    await d.get_done();
+    return;
+}

@@ -265,3 +265,12 @@ printf '%s\n' 0 0 1 8 8 8 14 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 14 8 1
 run_guest "$work" "$work/margin-reward-actors.atto" > "$work/actual-margin-reward-actors"
 diff -u "$work/expected-margin-reward-actors" "$work/actual-margin-reward-actors"
 echo "EXECUTED_JVM margin reward actors=2 tasks=96 outputs=106"
+
+{ printf '%s\n' 'define module decay as'; cat src/reward-decay.atto; printf '\n%s\n' 'end'; } > "$work/decay.atto"
+printf '%s\n' 'import module genome from "./genome.atto";' 'import module reward from "./reward.atto";' 'import module learning from "./margin-learning.atto";' 'import module decay from "./decay.atto";' > "$work/margin-decay-workload.atto"
+cat src/margin-reward-cell.atto src/margin-decay-reward-cell.atto tests/margin-decay-workload.atto >> "$work/margin-decay-workload.atto"
+sha256sum "$work/margin-decay-workload.atto" "$work/genome.atto" "$work/reward.atto" "$work/margin-learning.atto" "$work/decay.atto"
+printf '%s\n' 0 0 0 0 8 8 8 8 14 14 14 14 8 8 14 14 8 8 14 14 8 8 14 14 8 8 14 14 8 8 14 14 8 8 14 14 8 8 14 14 8 8 14 14 8 8 14 14 8 8 14 14 8 8 14 14 8 8 14 14 8 8 14 14 8 8 14 14 8 8 8 8 14 14 14 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 8 14 14 14 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 14 8 8 8 8 14 14 14 14 8 14 14 14 8 14 14 14 8 14 14 14 8 14 14 14 8 14 14 14 8 14 14 14 8 14 14 14 8 14 14 14 8 14 14 14 8 14 14 14 8 14 14 14 8 14 14 14 8 14 14 14 14 14 14 14 8 8 8 8 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 8 8 8 8 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 14 1 1 1 1 > "$work/expected-margin-decay-workload"
+run_guest "$work" "$work/margin-decay-workload.atto" > "$work/actual-margin-decay-workload"
+diff -u "$work/expected-margin-decay-workload" "$work/actual-margin-decay-workload"
+echo "EXECUTED_JVM margin decay actors=4 tasks=384 outputs=392"
