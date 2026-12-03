@@ -1,0 +1,46 @@
+fnc adaptive_trace(int n): void {
+    stdio.stdout.write(n);
+    stdio.stdout.write("\n");
+    return;
+}
+pub async routine main(): void {
+    val g: int = genome.inherit(genome.pack(0,3,1,4,2),3,0,0);
+    val a = spawn RelativeForgettingCell();
+    val b = spawn AdaptiveRelativeCell();
+    await a.get_ready();
+    await b.get_ready();
+    a.send(g);
+    b.send(g);
+    val ai = (await a.outputs.next()).value.unwrap();
+    val bi = (await b.outputs.next()).value.unwrap();
+    adaptive_trace(ai.value);
+    adaptive_trace(bi.value);
+    for (let i = 0; i < 96; i = i + 1) {
+        let task: int = 1;
+        if i >= 16 && i < 32 then task = 3; fi
+        if i >= 32 && i < 64 then task = 2; fi
+        if i >= 64 then
+            if i - 2*(i/2) == 1 then task = 2; fi
+        fi
+        a.send(task);
+        b.send(task);
+        val ar = (await a.outputs.next()).value.unwrap();
+        val br = (await b.outputs.next()).value.unwrap();
+        adaptive_trace(ar.value);
+        adaptive_trace(br.value);
+        b.send(-8);
+        val cr = (await b.outputs.next()).value.unwrap();
+        adaptive_trace(cr.value);
+    }
+    b.send(0);
+    val bad = (await b.outputs.next()).value.unwrap();
+    adaptive_trace(bad.value);
+    b.send(-8);
+    val after = (await b.outputs.next()).value.unwrap();
+    adaptive_trace(after.value);
+    a.send(-5);
+    b.send(-5);
+    await a.get_done();
+    await b.get_done();
+    return;
+}

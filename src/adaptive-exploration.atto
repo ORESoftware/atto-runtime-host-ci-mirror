@@ -1,0 +1,25 @@
+// Pure optional exploration clock. The caller selects only admitted roles.
+// A failure streak is capped at 8. Adapt the cycle only at its boundary,
+// so a changing workload cannot skip a designated exploration phase.
+pub fnc exploration_period(int streak): int {
+    if streak < 0 || streak > 8 then return -1; fi
+    if streak >= 6 then return 4; fi
+    return 16 - 2 * streak;
+}
+pub fnc exploration_streak(int streak, int success): int {
+    if streak < 0 || streak > 8 then return -1; fi
+    if success < 0 || success > 1 then return -1; fi
+    if success == 1 then return 0; fi
+    if streak == 8 then return 8; fi
+    return streak + 1;
+}
+// Result is next period * 16 + next phase. Reject malformed clock states.
+pub fnc exploration_advance(int period, int phase, int streak): int {
+    if period < 4 || period > 16 then return -1; fi
+    if period - 2 * (period / 2) != 0 then return -1; fi
+    if phase < 0 || phase >= period then return -1; fi
+    val target: int = exploration_period(streak);
+    if target < 0 then return -1; fi
+    if phase + 1 == period then return target * 16; fi
+    return period * 16 + phase + 1;
+}

@@ -1,0 +1,33 @@
+; Abstract cycle clock: adapt period only at a completed cycle boundary.
+(set-logic QF_LIA)
+(declare-const p Int)
+(declare-const f Int)
+(declare-const streak Int)
+(declare-const role Int)
+(declare-const success Bool)
+(define-fun periodOK ((x Int)) Bool (and (<= 4 x 16) (= (mod x 2) 0)))
+(define-fun valid () Bool (and (periodOK p) (<= 0 f) (< f p) (<= 0 streak 8)))
+(define-fun target () Int (ite (>= streak 6) 4 (- 16 (* 2 streak))))
+(define-fun wrap () Bool (= (+ f 1) p))
+(define-fun np () Int (ite wrap target p))
+(define-fun nf () Int (ite wrap 0 (+ f 1)))
+(define-fun ns () Int (ite success 0 (ite (= streak 8) 8 (+ streak 1))))
+(define-fun distance ((period Int) (phase Int) (r Int)) Int
+ (ite (<= phase r) (- r phase) (+ (- period phase) r)))
+(assert valid)
+(assert (<= 0 role 2))
+(push) (assert (not (and (periodOK np) (<= 0 nf) (< nf np)))) (check-sat) (pop)
+(push) (assert (not wrap)) (assert (or (distinct np p) (distinct nf (+ f 1)))) (check-sat) (pop)
+(push) (assert wrap) (assert (or (distinct np target) (distinct nf 0))) (check-sat) (pop)
+(push) (assert (not (<= 0 ns 8))) (check-sat) (pop)
+(push) (assert (not (<= 0 (distance p f role) 15))) (check-sat) (pop)
+(push) (assert (distinct f role)) (assert (distinct (distance np nf role) (- (distance p f role) 1))) (check-sat) (pop)
+(push) (assert (= f role)) (assert (distinct (distance np nf role) (- p 1))) (check-sat) (pop)
+; Zero distance is exactly the designated exploration phase.
+(push) (assert (distinct (= (distance p f role) 0) (= f role))) (check-sat) (pop)
+; Nonwrap retains period even after a changed target; wrap can shorten or lengthen.
+(push) (assert (= p 16)) (assert (= f 2)) (assert (= streak 8)) (assert (= np 16)) (assert (= nf 3)) (check-sat) (pop)
+(push) (assert (= p 16)) (assert (= f 15)) (assert (= streak 8)) (assert (= np 4)) (assert (= nf 0)) (check-sat) (pop)
+(push) (assert (= p 4)) (assert (= f 3)) (assert (= streak 0)) (assert (= np 16)) (assert (= nf 0)) (check-sat) (pop)
+; Mutation witness: resetting phase on an early period change can repeat role 0.
+(push) (assert (= p 16)) (assert (= f 0)) (assert (= role 1)) (assert (= streak 8)) (assert (= (distance target 0 role) (distance p f role))) (assert (= (distance np nf role) 0)) (check-sat) (pop)
