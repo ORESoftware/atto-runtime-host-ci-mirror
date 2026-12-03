@@ -13,6 +13,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Verify native exit and timeout handling
+        run: bash tests/check-native-result.sh
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
           dotnet-version: '10.0.x'
@@ -41,6 +43,5 @@ jobs:
           bash scripts/publish-linux.sh "$RUNNER_TEMP/bounded.atto" artifacts/biology-bounded
           test -x artifacts/biology-bounded/linux-x64/oreslang-app
           sha256sum artifacts/compiler/linux-x64/oresnet artifacts/biology-bounded/linux-x64/oreslang-app "$RUNNER_TEMP/bounded.atto"
-          result=$(timeout 120 artifacts/biology-bounded/linux-x64/oreslang-app)
-          test "$result" = 0
+          bash "$GITHUB_WORKSPACE/scripts/check-native-result.sh" 120 artifacts/biology-bounded/linux-x64/oreslang-app
           echo 'EXECUTED_NET_NATIVEAOT acyclic source unchanged; partitioned test harness checks=128 result=0'
