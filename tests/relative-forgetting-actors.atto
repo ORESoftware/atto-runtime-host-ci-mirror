@@ -1,0 +1,71 @@
+// Two real singleton-repertoire actors: identical tasks, reward magnitudes 1/4.
+fnc trace_relative(int n): void {
+    stdio.stdout.write(n);
+    stdio.stdout.write("\n");
+    return;
+}
+pub async routine main(): void {
+    val low: int = genome.inherit(genome.pack(0,1,1,1,2),1,0,0);
+    val high: int = genome.inherit(genome.pack(0,1,1,4,2),1,0,0);
+    val a = spawn RelativeForgettingCell();
+    val b = spawn RelativeForgettingCell();
+    await a.get_ready();
+    await b.get_ready();
+    a.send(low);
+    b.send(high);
+    val ai = (await a.outputs.next()).value.unwrap();
+    val bi = (await b.outputs.next()).value.unwrap();
+    trace_relative(ai.value);
+    trace_relative(bi.value);
+    a.send(-7);
+    b.send(-7);
+    val ar = (await a.outputs.next()).value.unwrap();
+    val br = (await b.outputs.next()).value.unwrap();
+    trace_relative(ar.value);
+    trace_relative(br.value);
+    for (let i = 0; i < 8; i = i + 1) {
+        a.send(1);
+        b.send(1);
+        val atask = (await a.outputs.next()).value.unwrap();
+        val btask = (await b.outputs.next()).value.unwrap();
+        trace_relative(atask.value);
+        trace_relative(btask.value);
+        a.send(-6);
+        b.send(-6);
+        val ascore = (await a.outputs.next()).value.unwrap();
+        val bscore = (await b.outputs.next()).value.unwrap();
+        trace_relative(ascore.value);
+        trace_relative(bscore.value);
+    }
+    // Non-task mail must not trigger forgetting.
+    a.send(0);
+    b.send(low);
+    val ax = (await a.outputs.next()).value.unwrap();
+    val bx = (await b.outputs.next()).value.unwrap();
+    trace_relative(ax.value);
+    trace_relative(bx.value);
+    a.send(-6);
+    b.send(-6);
+    val ap = (await a.outputs.next()).value.unwrap();
+    val bp = (await b.outputs.next()).value.unwrap();
+    trace_relative(ap.value);
+    trace_relative(bp.value);
+    // A task outside the singleton role repertoire is a negative reward.
+    a.send(2);
+    b.send(2);
+    val af = (await a.outputs.next()).value.unwrap();
+    val bf = (await b.outputs.next()).value.unwrap();
+    trace_relative(af.value);
+    trace_relative(bf.value);
+    a.send(-6);
+    b.send(-6);
+    val ae = (await a.outputs.next()).value.unwrap();
+    val be = (await b.outputs.next()).value.unwrap();
+    trace_relative(ae.value);
+    trace_relative(be.value);
+    a.send(-5);
+    b.send(-5);
+    await a.get_done();
+    await b.get_done();
+    return;
+}

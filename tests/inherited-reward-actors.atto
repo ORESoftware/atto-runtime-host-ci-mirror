@@ -1,0 +1,52 @@
+fnc inherited_trace(int value): void {
+    stdio.stdout.write(value);
+    stdio.stdout.write("\n");
+    return;
+}
+pub async routine main(): void {
+    val root: int = genome.pack(0,7,4,4,2);
+    val child: int = genome.inherit(root,3,0,0);
+    inherited_trace(child);
+    val a = spawn InheritedRewardCell();
+    val b = spawn InheritedRewardCell();
+    await a.get_ready();
+    await b.get_ready();
+    a.send(-6);
+    b.send(-6);
+    val gA = (await a.outputs.next()).value.unwrap();
+    val gB = (await b.outputs.next()).value.unwrap();
+    inherited_trace(gA.value);
+    inherited_trace(gB.value);
+    for (let i = 0; i < 48; i = i + 1) {
+        let taskA: int = 1;
+        let taskB: int = 2;
+        if i >= 16 then taskA = 2; taskB = 1; fi
+        if i >= 32 then taskA = 3; taskB = 3; fi
+        a.send(taskA);
+        b.send(taskB);
+        val mailA = (await a.outputs.next()).value.unwrap();
+        val mailB = (await b.outputs.next()).value.unwrap();
+        inherited_trace(mailA.value);
+        inherited_trace(mailB.value);
+    }
+    // Unknown messages may not alter the immutable genome or learning state.
+    a.send(0);
+    b.send(4);
+    val invalidA = (await a.outputs.next()).value.unwrap();
+    val invalidB = (await b.outputs.next()).value.unwrap();
+    inherited_trace(invalidA.value);
+    inherited_trace(invalidB.value);
+    for (let command = -6; command >= -10; command = command - 1) {
+        a.send(command);
+        b.send(command);
+        val mailA = (await a.outputs.next()).value.unwrap();
+        val mailB = (await b.outputs.next()).value.unwrap();
+        inherited_trace(mailA.value);
+        inherited_trace(mailB.value);
+    }
+    a.send(-5);
+    b.send(-5);
+    await a.get_done();
+    await b.get_done();
+    return;
+}

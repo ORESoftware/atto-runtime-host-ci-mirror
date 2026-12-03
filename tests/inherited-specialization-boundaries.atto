@@ -1,0 +1,172 @@
+// Fixed independent mask/margin oracle: first failing ID.
+fnc inherited_specialization_batch_0(): int {
+    if inherited_specialization(3,1,0,128,128,0,3) != 0 then return 1; fi
+    if inherited_specialization(3,1,0,128,129,0,3) != 1 then return 2; fi
+    if inherited_specialization(3,1,0,128,130,0,3) != 1 then return 3; fi
+    if inherited_specialization(3,1,1,256,0,0,0) != 0 then return 4; fi
+    if inherited_specialization(3,1,0,256,0,0,1) != 1 then return 5; fi
+    if inherited_specialization(3,1,1,0,0,0,2) != 1 then return 6; fi
+    if inherited_specialization(7,1,-1,0,256,255,3) != 1 then return 7; fi
+    if inherited_specialization(7,1,2,256,0,256,3) != 2 then return 8; fi
+    if inherited_specialization(4,1,2,256,256,0,0) != 2 then return 9; fi
+    if inherited_specialization(1,1,0,0,256,256,15) != 0 then return 10; fi
+    if inherited_specialization(3,1,2,0,0,0,0) != -1 then return 11; fi
+    if inherited_specialization(3,1,-2,0,0,0,0) != -1 then return 12; fi
+    if inherited_specialization(0,1,-1,0,0,0,0) != -1 then return 13; fi
+    if inherited_specialization(7,1,-1,257,0,0,0) != -1 then return 14; fi
+    if inherited_specialization(7,1,-1,0,0,0,16) != -1 then return 15; fi
+    if inherited_specialization(7,0,-1,0,0,0,0) != -1 then return 16; fi
+    return 0;
+}
+fnc inherited_specialization_batch_1(): int {
+    if inherited_specialization(3,2,0,128,129,0,3) != 0 then return 17; fi
+    if inherited_specialization(3,2,0,128,130,0,3) != 1 then return 18; fi
+    if inherited_specialization(3,2,0,128,131,0,3) != 1 then return 19; fi
+    if inherited_specialization(3,2,1,256,0,0,0) != 0 then return 20; fi
+    if inherited_specialization(3,2,0,256,0,0,1) != 1 then return 21; fi
+    if inherited_specialization(3,2,1,0,0,0,2) != 1 then return 22; fi
+    if inherited_specialization(7,2,-1,0,256,255,3) != 1 then return 23; fi
+    if inherited_specialization(7,2,2,256,0,256,3) != 2 then return 24; fi
+    if inherited_specialization(4,2,2,256,256,0,0) != 2 then return 25; fi
+    if inherited_specialization(1,2,0,0,256,256,15) != 0 then return 26; fi
+    if inherited_specialization(3,2,2,0,0,0,0) != -1 then return 27; fi
+    if inherited_specialization(3,2,-2,0,0,0,0) != -1 then return 28; fi
+    if inherited_specialization(0,2,-1,0,0,0,0) != -1 then return 29; fi
+    if inherited_specialization(7,2,-1,257,0,0,0) != -1 then return 30; fi
+    if inherited_specialization(7,2,-1,0,0,0,16) != -1 then return 31; fi
+    if inherited_specialization(7,0,-1,0,0,0,0) != -1 then return 32; fi
+    return 0;
+}
+fnc inherited_specialization_batch_2(): int {
+    if inherited_specialization(3,3,0,128,130,0,3) != 0 then return 33; fi
+    if inherited_specialization(3,3,0,128,131,0,3) != 1 then return 34; fi
+    if inherited_specialization(3,3,0,128,132,0,3) != 1 then return 35; fi
+    if inherited_specialization(3,3,1,256,0,0,0) != 0 then return 36; fi
+    if inherited_specialization(3,3,0,256,0,0,1) != 1 then return 37; fi
+    if inherited_specialization(3,3,1,0,0,0,2) != 1 then return 38; fi
+    if inherited_specialization(7,3,-1,0,256,255,3) != 1 then return 39; fi
+    if inherited_specialization(7,3,2,256,0,256,3) != 2 then return 40; fi
+    if inherited_specialization(4,3,2,256,256,0,0) != 2 then return 41; fi
+    if inherited_specialization(1,3,0,0,256,256,15) != 0 then return 42; fi
+    if inherited_specialization(3,3,2,0,0,0,0) != -1 then return 43; fi
+    if inherited_specialization(3,3,-2,0,0,0,0) != -1 then return 44; fi
+    if inherited_specialization(0,3,-1,0,0,0,0) != -1 then return 45; fi
+    if inherited_specialization(7,3,-1,257,0,0,0) != -1 then return 46; fi
+    if inherited_specialization(7,3,-1,0,0,0,16) != -1 then return 47; fi
+    if inherited_specialization(7,0,-1,0,0,0,0) != -1 then return 48; fi
+    return 0;
+}
+fnc inherited_specialization_batch_3(): int {
+    if inherited_specialization(3,4,0,128,131,0,3) != 0 then return 49; fi
+    if inherited_specialization(3,4,0,128,132,0,3) != 1 then return 50; fi
+    if inherited_specialization(3,4,0,128,133,0,3) != 1 then return 51; fi
+    if inherited_specialization(3,4,1,256,0,0,0) != 0 then return 52; fi
+    if inherited_specialization(3,4,0,256,0,0,1) != 1 then return 53; fi
+    if inherited_specialization(3,4,1,0,0,0,2) != 1 then return 54; fi
+    if inherited_specialization(7,4,-1,0,256,255,3) != 1 then return 55; fi
+    if inherited_specialization(7,4,2,256,0,256,3) != 2 then return 56; fi
+    if inherited_specialization(4,4,2,256,256,0,0) != 2 then return 57; fi
+    if inherited_specialization(1,4,0,0,256,256,15) != 0 then return 58; fi
+    if inherited_specialization(3,4,2,0,0,0,0) != -1 then return 59; fi
+    if inherited_specialization(3,4,-2,0,0,0,0) != -1 then return 60; fi
+    if inherited_specialization(0,4,-1,0,0,0,0) != -1 then return 61; fi
+    if inherited_specialization(7,4,-1,257,0,0,0) != -1 then return 62; fi
+    if inherited_specialization(7,4,-1,0,0,0,16) != -1 then return 63; fi
+    if inherited_specialization(7,0,-1,0,0,0,0) != -1 then return 64; fi
+    return 0;
+}
+fnc inherited_specialization_batch_4(): int {
+    if inherited_specialization(3,5,0,128,132,0,3) != 0 then return 65; fi
+    if inherited_specialization(3,5,0,128,133,0,3) != 1 then return 66; fi
+    if inherited_specialization(3,5,0,128,134,0,3) != 1 then return 67; fi
+    if inherited_specialization(3,5,1,256,0,0,0) != 0 then return 68; fi
+    if inherited_specialization(3,5,0,256,0,0,1) != 1 then return 69; fi
+    if inherited_specialization(3,5,1,0,0,0,2) != 1 then return 70; fi
+    if inherited_specialization(7,5,-1,0,256,255,3) != 1 then return 71; fi
+    if inherited_specialization(7,5,2,256,0,256,3) != 2 then return 72; fi
+    if inherited_specialization(4,5,2,256,256,0,0) != 2 then return 73; fi
+    if inherited_specialization(1,5,0,0,256,256,15) != 0 then return 74; fi
+    if inherited_specialization(3,5,2,0,0,0,0) != -1 then return 75; fi
+    if inherited_specialization(3,5,-2,0,0,0,0) != -1 then return 76; fi
+    if inherited_specialization(0,5,-1,0,0,0,0) != -1 then return 77; fi
+    if inherited_specialization(7,5,-1,257,0,0,0) != -1 then return 78; fi
+    if inherited_specialization(7,5,-1,0,0,0,16) != -1 then return 79; fi
+    if inherited_specialization(7,0,-1,0,0,0,0) != -1 then return 80; fi
+    return 0;
+}
+fnc inherited_specialization_batch_5(): int {
+    if inherited_specialization(3,6,0,128,133,0,3) != 0 then return 81; fi
+    if inherited_specialization(3,6,0,128,134,0,3) != 1 then return 82; fi
+    if inherited_specialization(3,6,0,128,135,0,3) != 1 then return 83; fi
+    if inherited_specialization(3,6,1,256,0,0,0) != 0 then return 84; fi
+    if inherited_specialization(3,6,0,256,0,0,1) != 1 then return 85; fi
+    if inherited_specialization(3,6,1,0,0,0,2) != 1 then return 86; fi
+    if inherited_specialization(7,6,-1,0,256,255,3) != 1 then return 87; fi
+    if inherited_specialization(7,6,2,256,0,256,3) != 2 then return 88; fi
+    if inherited_specialization(4,6,2,256,256,0,0) != 2 then return 89; fi
+    if inherited_specialization(1,6,0,0,256,256,15) != 0 then return 90; fi
+    if inherited_specialization(3,6,2,0,0,0,0) != -1 then return 91; fi
+    if inherited_specialization(3,6,-2,0,0,0,0) != -1 then return 92; fi
+    if inherited_specialization(0,6,-1,0,0,0,0) != -1 then return 93; fi
+    if inherited_specialization(7,6,-1,257,0,0,0) != -1 then return 94; fi
+    if inherited_specialization(7,6,-1,0,0,0,16) != -1 then return 95; fi
+    if inherited_specialization(7,0,-1,0,0,0,0) != -1 then return 96; fi
+    return 0;
+}
+fnc inherited_specialization_batch_6(): int {
+    if inherited_specialization(3,7,0,128,134,0,3) != 0 then return 97; fi
+    if inherited_specialization(3,7,0,128,135,0,3) != 1 then return 98; fi
+    if inherited_specialization(3,7,0,128,136,0,3) != 1 then return 99; fi
+    if inherited_specialization(3,7,1,256,0,0,0) != 0 then return 100; fi
+    if inherited_specialization(3,7,0,256,0,0,1) != 1 then return 101; fi
+    if inherited_specialization(3,7,1,0,0,0,2) != 1 then return 102; fi
+    if inherited_specialization(7,7,-1,0,256,255,3) != 1 then return 103; fi
+    if inherited_specialization(7,7,2,256,0,256,3) != 2 then return 104; fi
+    if inherited_specialization(4,7,2,256,256,0,0) != 2 then return 105; fi
+    if inherited_specialization(1,7,0,0,256,256,15) != 0 then return 106; fi
+    if inherited_specialization(3,7,2,0,0,0,0) != -1 then return 107; fi
+    if inherited_specialization(3,7,-2,0,0,0,0) != -1 then return 108; fi
+    if inherited_specialization(0,7,-1,0,0,0,0) != -1 then return 109; fi
+    if inherited_specialization(7,7,-1,257,0,0,0) != -1 then return 110; fi
+    if inherited_specialization(7,7,-1,0,0,0,16) != -1 then return 111; fi
+    if inherited_specialization(7,0,-1,0,0,0,0) != -1 then return 112; fi
+    return 0;
+}
+fnc inherited_specialization_batch_7(): int {
+    if inherited_specialization(3,8,0,128,135,0,3) != 0 then return 113; fi
+    if inherited_specialization(3,8,0,128,136,0,3) != 1 then return 114; fi
+    if inherited_specialization(3,8,0,128,137,0,3) != 1 then return 115; fi
+    if inherited_specialization(3,8,1,256,0,0,0) != 0 then return 116; fi
+    if inherited_specialization(3,8,0,256,0,0,1) != 1 then return 117; fi
+    if inherited_specialization(3,8,1,0,0,0,2) != 1 then return 118; fi
+    if inherited_specialization(7,8,-1,0,256,255,3) != 1 then return 119; fi
+    if inherited_specialization(7,8,2,256,0,256,3) != 2 then return 120; fi
+    if inherited_specialization(4,8,2,256,256,0,0) != 2 then return 121; fi
+    if inherited_specialization(1,8,0,0,256,256,15) != 0 then return 122; fi
+    if inherited_specialization(3,8,2,0,0,0,0) != -1 then return 123; fi
+    if inherited_specialization(3,8,-2,0,0,0,0) != -1 then return 124; fi
+    if inherited_specialization(0,8,-1,0,0,0,0) != -1 then return 125; fi
+    if inherited_specialization(7,8,-1,257,0,0,0) != -1 then return 126; fi
+    if inherited_specialization(7,8,-1,0,0,0,16) != -1 then return 127; fi
+    if inherited_specialization(7,0,-1,0,0,0,0) != -1 then return 128; fi
+    return 0;
+}
+pub fnc main(): int {
+    val r0: int = inherited_specialization_batch_0();
+    if r0 != 0 then return r0; fi
+    val r1: int = inherited_specialization_batch_1();
+    if r1 != 0 then return r1; fi
+    val r2: int = inherited_specialization_batch_2();
+    if r2 != 0 then return r2; fi
+    val r3: int = inherited_specialization_batch_3();
+    if r3 != 0 then return r3; fi
+    val r4: int = inherited_specialization_batch_4();
+    if r4 != 0 then return r4; fi
+    val r5: int = inherited_specialization_batch_5();
+    if r5 != 0 then return r5; fi
+    val r6: int = inherited_specialization_batch_6();
+    if r6 != 0 then return r6; fi
+    val r7: int = inherited_specialization_batch_7();
+    if r7 != 0 then return r7; fi
+    return 0;
+}

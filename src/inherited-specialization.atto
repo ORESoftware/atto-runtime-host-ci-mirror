@@ -1,0 +1,23 @@
+// Opt-in pure composition of permitted selection and inherited margin.
+// -1 incumbent means no established specialization; other invalid incumbents fail.
+// An explicitly permitted exploration phase bypasses the exploitation margin.
+// Caller owns state publication; no actor authority or allocation claim.
+fnc inherited_score(int role, int a, int b, int c): int {
+    if role == 0 then return a; fi
+    if role == 1 then return b; fi
+    return c;
+}
+pub fnc inherited_specialization(int mask, int margin, int incumbent, int a, int b, int c, int phase): int {
+    if margin < 1 || margin > 8 then return -1; fi
+    if incumbent != -1 then
+        if genome_role_allowed(mask,incumbent) == false then return -1; fi
+    fi
+    val candidate: int = genome_role_select(mask,a,b,c,phase);
+    if candidate < 0 then return -1; fi
+    if incumbent == -1 then return candidate; fi
+    if phase < 3 && genome_role_allowed(mask,phase) then return candidate; fi
+    val gate: int = specialization_gate(inherited_score(incumbent,a,b,c),inherited_score(candidate,a,b,c),margin);
+    if gate < 0 then return -1; fi
+    if gate == 1 then return candidate; fi
+    return incumbent;
+}

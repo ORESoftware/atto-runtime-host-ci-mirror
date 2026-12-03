@@ -1,0 +1,52 @@
+name: Exact reward decay Forge and Cranelift qualification
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  independent:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - backend: forge
+            repo: atto-source.forge
+            commit: 0522a906b2f548a406348a78b2e92f96e78b4404
+            tree: 6777c7536997a74b72501c3bf09ff8e4e3e868f1
+          - backend: cranelift
+            repo: atto-source.cranelift
+            commit: 0912ba68258c329e81e9970659c9f4431ebc04e5
+            tree: c8fc5e2f58eb07865562af71ff2bebc0d652ad90
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Pin exact application and compiler trees
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          COMPILER_REPO: ${{ matrix.repo }}
+          COMPILER_HEAD: ${{ matrix.commit }}
+          COMPILER_TREE: ${{ matrix.tree }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git hash-object src/reward-decay.atto)" = e0a8eb3b23d2a892bbcfc3771f549288f93dca0b
+          test "$(git hash-object tests/reward-decay-boundaries.atto)" = d35df374af94ddc6e18699b39a8afa032c87bd25
+          cat src/reward-decay.atto tests/reward-decay-boundaries.atto > "$RUNNER_TEMP/decay.atto"
+          sha256sum "$RUNNER_TEMP/decay.atto"
+          export GIT_TERMINAL_PROMPT=0
+          git init "$RUNNER_TEMP/compiler"
+          git -C "$RUNNER_TEMP/compiler" -c credential.helper= fetch --no-tags --depth=1 "https://github.com/atto-lang/$COMPILER_REPO.git" "$COMPILER_HEAD"
+          git -C "$RUNNER_TEMP/compiler" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/compiler" rev-parse HEAD)" = "$COMPILER_HEAD"
+          test "$(git -C "$RUNNER_TEMP/compiler" rev-parse 'HEAD^{tree}')" = "$COMPILER_TREE"
+          git -C "$RUNNER_TEMP/compiler" rev-parse HEAD 'HEAD^{tree}'
+      - name: Execute compiled decay boundary corpus
+        env:
+          BACKEND: ${{ matrix.backend }}
+        run: bash scripts/qualify-decay-extra-native.sh "$BACKEND" "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/decay.atto"

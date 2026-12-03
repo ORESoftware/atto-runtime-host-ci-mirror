@@ -1,0 +1,14 @@
+// Pure exploitation-switch admission; caller must separately establish both
+// roles belong to the inherited repertoire. Exploration is not governed here.
+// 1..8 is the inherited minimum positive score margin, not a time threshold.
+// Returns 1 switch, 0 retain, -1 invalid. No allocation or state publication.
+pub fnc specialization_gate(int incumbent, int challenger, int threshold): int {
+    if incumbent < 0 then return -1; fi
+    if incumbent > 256 then return -1; fi
+    if challenger < 0 then return -1; fi
+    if challenger > 256 then return -1; fi
+    if threshold < 1 then return -1; fi
+    if threshold > 8 then return -1; fi
+    if challenger >= incumbent + threshold then return 1; fi
+    return 0;
+}

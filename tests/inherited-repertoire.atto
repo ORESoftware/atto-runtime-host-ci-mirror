@@ -1,0 +1,61 @@
+// Independent bit test, used for transitive authorization, not selector prediction.
+fnc inherited_bit(int mask, int role): bool {
+    if role == 0 then return mask - 2 * (mask / 2) == 1; fi
+    if role == 1 then return mask / 2 - 2 * (mask / 4) == 1; fi
+    return role == 2 && mask / 4 == 1;
+}
+fnc inherited_subset(int parent, int child): bool {
+    for (let i = 0; i < 3; i = i + 1) {
+        if inherited_bit(child,i) && inherited_bit(parent,i) == false then return false; fi
+    }
+    return true;
+}
+fnc decode_roles(int word): int {
+    return word / 1024 - 8 * (word / 8192);
+}
+pub fnc main(): int {
+    let accepted: int = 0;
+    let firstDenied: int = 0;
+    let secondDenied: int = 0;
+    let choices: int = 0;
+    for (let rootMask = 1; rootMask <= 7; rootMask = rootMask + 1) {
+        val root: int = genome.pack(65533,rootMask,4,4,2);
+        for (let childMask = 1; childMask <= 7; childMask = childMask + 1) {
+            val child: int = genome.inherit(root,childMask,0,0);
+            if inherited_subset(rootMask,childMask) == false then
+                if child != -2 then return 1; fi
+                firstDenied = firstDenied + 1;
+            else
+                if child != genome.pack(65534,childMask,4,4,1) then return 2; fi
+                for (let grandMask = 1; grandMask <= 7; grandMask = grandMask + 1) {
+                    val grand: int = genome.inherit(child,grandMask,0,0);
+                    if inherited_subset(childMask,grandMask) == false then
+                        if grand != -2 then return 3; fi
+                        secondDenied = secondDenied + 1;
+                    else
+                        if grand != genome.pack(65535,grandMask,4,4,0) then return 4; fi
+                        accepted = accepted + 1;
+                        if genome.inherit(grand,grandMask,0,0) != -4 then return 5; fi
+                        for (let a = 0; a <= 256; a = a + 128) {
+                            for (let b = 0; b <= 256; b = b + 128) {
+                                for (let c = 0; c <= 256; c = c + 128) {
+                                    for (let phase = 0; phase < 16; phase = phase + 1) {
+                                        val chosen: int = genome_role_select(decode_roles(grand),a,b,c,phase);
+                                        if chosen < 0 || chosen > 2 then return 6; fi
+                                        if inherited_bit(grandMask,chosen) == false then return 7; fi
+                                        if inherited_bit(childMask,chosen) == false then return 8; fi
+                                        if inherited_bit(rootMask,chosen) == false then return 9; fi
+                                        choices = choices + 1;
+                                    }
+                                }
+                            }
+                        }
+                    fi
+                }
+            fi
+        }
+    }
+    if accepted != 37 || firstDenied != 30 || secondDenied != 96 then return 10; fi
+    if choices != 15984 then return 11; fi
+    return 0;
+}

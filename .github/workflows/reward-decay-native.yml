@@ -1,4 +1,4 @@
-name: Reward decay native and independent backend parity
+name: Reward decay qualified native and Wasm lanes
 on:
   pull_request:
   workflow_dispatch:
@@ -38,6 +38,8 @@ jobs:
           export ORES_NO_GC_IR_AUDIT="$RUNNER_TEMP/atto-build/oreslang-no-gc-ir-audit"
           export ATTO_LLVM_ROOT="$RUNNER_TEMP/atto-llvm"
           bash scripts/qualify-decay-llvm.sh
+          bash scripts/qualify-specialization-llvm.sh
+          bash scripts/qualify-inherited-specialization-llvm.sh
       - name: Fetch pinned public Wasm bridge
         run: |
           set -euo pipefail
@@ -54,6 +56,8 @@ jobs:
           export ORESLANG_LLVMC="$RUNNER_TEMP/atto-build/oreslang-llvmc"
           export ATTO_WASM_ROOT="$RUNNER_TEMP/atto-wasm"
           timeout 180 node scripts/qualify-decay-wasm.mjs
+          timeout 180 node scripts/qualify-specialization-wasm.mjs
+          timeout 180 node scripts/qualify-inherited-specialization-wasm.mjs
 
   independent:
     strategy:
@@ -64,14 +68,6 @@ jobs:
             repo: atto-source.rs
             commit: ceb4adf4f2be69348e77d38fca2dbc0049ae135e
             tree: cbb45f75b4dee227ff8f83d377b9c7815a2dc836
-          - backend: forge
-            repo: atto-source.forge
-            commit: 0522a906b2f548a406348a78b2e92f96e78b4404
-            tree: 6777c7536997a74b72501c3bf09ff8e4e3e868f1
-          - backend: cranelift
-            repo: atto-source.cranelift
-            commit: 0912ba68258c329e81e9970659c9f4431ebc04e5
-            tree: c8fc5e2f58eb07865562af71ff2bebc0d652ad90
           - backend: net
             repo: atto-source.net
             commit: 447461891857ec54568dbca029a197b2fdb7a8af
@@ -96,6 +92,14 @@ jobs:
           test "$(git hash-object src/reward-decay.atto)" = e0a8eb3b23d2a892bbcfc3771f549288f93dca0b
           cat src/reward-decay.atto tests/reward-decay-boundaries.atto > "$RUNNER_TEMP/decay.atto"
           sha256sum "$RUNNER_TEMP/decay.atto"
+          test "$(git hash-object src/specialization-gate.atto)" = dc6a57462086761a7767f53fb93c9342f1f70bf3
+          cat src/specialization-gate.atto tests/specialization-gate-boundaries.atto > "$RUNNER_TEMP/specialization.atto"
+          sha256sum "$RUNNER_TEMP/specialization.atto"
+          test "$(git hash-object src/genome-learning.atto)" = 51739951f9925dc529d5a03f1f987190d4212bb0
+          test "$(git hash-object src/specialization-gate.atto)" = dc6a57462086761a7767f53fb93c9342f1f70bf3
+          test "$(git hash-object src/inherited-specialization.atto)" = 724856800f868ca4ff58cdcc39995174d1fe6255
+          cat src/genome-learning.atto src/specialization-gate.atto src/inherited-specialization.atto tests/inherited-specialization-boundaries.atto > "$RUNNER_TEMP/inherited-specialization.atto"
+          sha256sum "$RUNNER_TEMP/inherited-specialization.atto"
           export GIT_TERMINAL_PROMPT=0
           git init "$RUNNER_TEMP/compiler"
           git -C "$RUNNER_TEMP/compiler" -c credential.helper= fetch --no-tags --depth=1 "https://github.com/atto-lang/$COMPILER_REPO.git" "$COMPILER_HEAD"
@@ -113,4 +117,8 @@ jobs:
       - name: Execute compiled decay boundary corpus
         env:
           BACKEND: ${{ matrix.backend }}
-        run: bash scripts/qualify-decay-native.sh "$BACKEND" "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/decay.atto"
+        run: |
+          set -euo pipefail
+          bash scripts/qualify-decay-native.sh "$BACKEND" "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/decay.atto"
+          bash scripts/qualify-specialization-native.sh "$BACKEND" "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/specialization.atto"
+          bash scripts/qualify-inherited-specialization-native.sh "$BACKEND" "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/inherited-specialization.atto"
