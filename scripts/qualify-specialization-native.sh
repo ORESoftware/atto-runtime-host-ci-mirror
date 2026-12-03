@@ -21,12 +21,12 @@ assert.equal(new WebAssembly.Instance(module,{}).exports.main(),0n);
 JS
     ;;
   net)
+    check_result=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/check-native-result.sh
     cd "$compiler"
     bash scripts/publish-linux.sh "$guest" artifacts/biology-specialization
     test -x artifacts/biology-specialization/linux-x64/oreslang-app
     sha256sum artifacts/compiler/linux-x64/oresnet artifacts/biology-specialization/linux-x64/oreslang-app
-    result=$(timeout 120 artifacts/biology-specialization/linux-x64/oreslang-app)
-    test "$result" = 0
+    bash "$check_result" 120 artifacts/biology-specialization/linux-x64/oreslang-app
     echo "EXECUTED_NET_NATIVEAOT specialization checks=128"
     ;;
   *) exit 2 ;;
