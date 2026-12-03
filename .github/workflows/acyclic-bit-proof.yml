@@ -1,0 +1,29 @@
+name: Acyclic automata bit extraction SMT
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Execute bit extraction obligations
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse 'HEAD^{tree}'
+          git hash-object proofs/acyclic-bit.smt2 src/acyclic.atto tests/acyclic.atto
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends z3
+          z3 -T:30 proofs/acyclic-bit.smt2 | tee "$RUNNER_TEMP/actual"
+          printf '%s\n' unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat unsat sat > "$RUNNER_TEMP/expected"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/actual"
+          echo 'ACYCLIC_BIT_ABSTRACT_MODEL_EXECUTED 32 UNSAT 1 SAT'

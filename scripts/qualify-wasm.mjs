@@ -13,9 +13,9 @@ const scratch=await mkdtemp(join(tmpdir(),'biology-wasm-'));
 try {
   const compiler=join(scratch,'compiler');
   await writeFile(compiler,compilerBytes,{flag:'wx',mode:0o500});
-  for(const name of ['ring','run']){
+  for(const name of ['ring','run','life','acyclic']){
     const source=join(scratch,name+'.atto'), output=join(scratch,name+'.wasm');
-    const bytes=Buffer.concat([await readFile('src/ring.atto'),await readFile('tests/'+name+'.atto')]);
+    const bytes=Buffer.concat([await readFile(name==='acyclic'?'src/acyclic.atto':name==='life'?'src/life.atto':'src/ring.atto'),await readFile('tests/'+name+'.atto')]);
     await writeFile(source,bytes,{flag:'wx',mode:0o400});
     const result=await compileOresToWasm({compiler,compilerSha256:digest,source,output,operatorProfile:'canonical-i64-v5'});
     assert.equal(result.compilerSha256,digest);

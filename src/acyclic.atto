@@ -1,0 +1,77 @@
+// Acyclic, fixed-domain alternative to the recursive reference.
+// All weights are powers of two; all admitted words are nonnegative.
+// No division, dynamic allocation or recursion is required by the source.
+fnc acyclic_strip(int word, int high, int target): int {
+    if high > target then
+        if word >= high then return word - high; fi
+    fi
+    return word;
+}
+fnc acyclic_bit(int word, int weight): int {
+    val r15: int = acyclic_strip(word, 32768, weight);
+    val r14: int = acyclic_strip(r15, 16384, weight);
+    val r13: int = acyclic_strip(r14, 8192, weight);
+    val r12: int = acyclic_strip(r13, 4096, weight);
+    val r11: int = acyclic_strip(r12, 2048, weight);
+    val r10: int = acyclic_strip(r11, 1024, weight);
+    val r9: int = acyclic_strip(r10, 512, weight);
+    val r8: int = acyclic_strip(r9, 256, weight);
+    val r7: int = acyclic_strip(r8, 128, weight);
+    val r6: int = acyclic_strip(r7, 64, weight);
+    val r5: int = acyclic_strip(r6, 32, weight);
+    val r4: int = acyclic_strip(r5, 16, weight);
+    val r3: int = acyclic_strip(r4, 8, weight);
+    val r2: int = acyclic_strip(r3, 4, weight);
+    val r1: int = acyclic_strip(r2, 2, weight);
+    if r1 >= weight then return 1; fi
+    return 0;
+}
+fnc acyclic_rule(int rule, int index): int {
+    if index == 0 then return acyclic_bit(rule, 1); fi
+    if index == 1 then return acyclic_bit(rule, 2); fi
+    if index == 2 then return acyclic_bit(rule, 4); fi
+    if index == 3 then return acyclic_bit(rule, 8); fi
+    if index == 4 then return acyclic_bit(rule, 16); fi
+    if index == 5 then return acyclic_bit(rule, 32); fi
+    if index == 6 then return acyclic_bit(rule, 64); fi
+    return acyclic_bit(rule, 128);
+}
+pub fnc acyclic_ring(int state, int rule): int {
+    if state < 0 then return -1; fi
+    if state > 255 then return -1; fi
+    if rule < 0 then return -1; fi
+    if rule > 255 then return -1; fi
+    return 1 * acyclic_rule(rule, 4 * acyclic_bit(state, 128) + 2 * acyclic_bit(state, 1) + acyclic_bit(state, 2))
+        + 2 * acyclic_rule(rule, 4 * acyclic_bit(state, 1) + 2 * acyclic_bit(state, 2) + acyclic_bit(state, 4))
+        + 4 * acyclic_rule(rule, 4 * acyclic_bit(state, 2) + 2 * acyclic_bit(state, 4) + acyclic_bit(state, 8))
+        + 8 * acyclic_rule(rule, 4 * acyclic_bit(state, 4) + 2 * acyclic_bit(state, 8) + acyclic_bit(state, 16))
+        + 16 * acyclic_rule(rule, 4 * acyclic_bit(state, 8) + 2 * acyclic_bit(state, 16) + acyclic_bit(state, 32))
+        + 32 * acyclic_rule(rule, 4 * acyclic_bit(state, 16) + 2 * acyclic_bit(state, 32) + acyclic_bit(state, 64))
+        + 64 * acyclic_rule(rule, 4 * acyclic_bit(state, 32) + 2 * acyclic_bit(state, 64) + acyclic_bit(state, 128))
+        + 128 * acyclic_rule(rule, 4 * acyclic_bit(state, 64) + 2 * acyclic_bit(state, 128) + acyclic_bit(state, 1));
+}
+fnc acyclic_life_cell(int word, int weight, int count): int {
+    if count == 3 then return weight; fi
+    if count == 2 then return weight * acyclic_bit(word, weight); fi
+    return 0;
+}
+pub fnc acyclic_life(int word): int {
+    if word < 0 then return -1; fi
+    if word > 65535 then return -1; fi
+    return acyclic_life_cell(word, 1, acyclic_bit(word, 32768) + acyclic_bit(word, 4096) + acyclic_bit(word, 8192) + acyclic_bit(word, 8) + acyclic_bit(word, 2) + acyclic_bit(word, 128) + acyclic_bit(word, 16) + acyclic_bit(word, 32))
+        + acyclic_life_cell(word, 2, acyclic_bit(word, 4096) + acyclic_bit(word, 8192) + acyclic_bit(word, 16384) + acyclic_bit(word, 1) + acyclic_bit(word, 4) + acyclic_bit(word, 16) + acyclic_bit(word, 32) + acyclic_bit(word, 64))
+        + acyclic_life_cell(word, 4, acyclic_bit(word, 8192) + acyclic_bit(word, 16384) + acyclic_bit(word, 32768) + acyclic_bit(word, 2) + acyclic_bit(word, 8) + acyclic_bit(word, 32) + acyclic_bit(word, 64) + acyclic_bit(word, 128))
+        + acyclic_life_cell(word, 8, acyclic_bit(word, 16384) + acyclic_bit(word, 32768) + acyclic_bit(word, 4096) + acyclic_bit(word, 4) + acyclic_bit(word, 1) + acyclic_bit(word, 64) + acyclic_bit(word, 128) + acyclic_bit(word, 16))
+        + acyclic_life_cell(word, 16, acyclic_bit(word, 8) + acyclic_bit(word, 1) + acyclic_bit(word, 2) + acyclic_bit(word, 128) + acyclic_bit(word, 32) + acyclic_bit(word, 2048) + acyclic_bit(word, 256) + acyclic_bit(word, 512))
+        + acyclic_life_cell(word, 32, acyclic_bit(word, 1) + acyclic_bit(word, 2) + acyclic_bit(word, 4) + acyclic_bit(word, 16) + acyclic_bit(word, 64) + acyclic_bit(word, 256) + acyclic_bit(word, 512) + acyclic_bit(word, 1024))
+        + acyclic_life_cell(word, 64, acyclic_bit(word, 2) + acyclic_bit(word, 4) + acyclic_bit(word, 8) + acyclic_bit(word, 32) + acyclic_bit(word, 128) + acyclic_bit(word, 512) + acyclic_bit(word, 1024) + acyclic_bit(word, 2048))
+        + acyclic_life_cell(word, 128, acyclic_bit(word, 4) + acyclic_bit(word, 8) + acyclic_bit(word, 1) + acyclic_bit(word, 64) + acyclic_bit(word, 16) + acyclic_bit(word, 1024) + acyclic_bit(word, 2048) + acyclic_bit(word, 256))
+        + acyclic_life_cell(word, 256, acyclic_bit(word, 128) + acyclic_bit(word, 16) + acyclic_bit(word, 32) + acyclic_bit(word, 2048) + acyclic_bit(word, 512) + acyclic_bit(word, 32768) + acyclic_bit(word, 4096) + acyclic_bit(word, 8192))
+        + acyclic_life_cell(word, 512, acyclic_bit(word, 16) + acyclic_bit(word, 32) + acyclic_bit(word, 64) + acyclic_bit(word, 256) + acyclic_bit(word, 1024) + acyclic_bit(word, 4096) + acyclic_bit(word, 8192) + acyclic_bit(word, 16384))
+        + acyclic_life_cell(word, 1024, acyclic_bit(word, 32) + acyclic_bit(word, 64) + acyclic_bit(word, 128) + acyclic_bit(word, 512) + acyclic_bit(word, 2048) + acyclic_bit(word, 8192) + acyclic_bit(word, 16384) + acyclic_bit(word, 32768))
+        + acyclic_life_cell(word, 2048, acyclic_bit(word, 64) + acyclic_bit(word, 128) + acyclic_bit(word, 16) + acyclic_bit(word, 1024) + acyclic_bit(word, 256) + acyclic_bit(word, 16384) + acyclic_bit(word, 32768) + acyclic_bit(word, 4096))
+        + acyclic_life_cell(word, 4096, acyclic_bit(word, 2048) + acyclic_bit(word, 256) + acyclic_bit(word, 512) + acyclic_bit(word, 32768) + acyclic_bit(word, 8192) + acyclic_bit(word, 8) + acyclic_bit(word, 1) + acyclic_bit(word, 2))
+        + acyclic_life_cell(word, 8192, acyclic_bit(word, 256) + acyclic_bit(word, 512) + acyclic_bit(word, 1024) + acyclic_bit(word, 4096) + acyclic_bit(word, 16384) + acyclic_bit(word, 1) + acyclic_bit(word, 2) + acyclic_bit(word, 4))
+        + acyclic_life_cell(word, 16384, acyclic_bit(word, 512) + acyclic_bit(word, 1024) + acyclic_bit(word, 2048) + acyclic_bit(word, 8192) + acyclic_bit(word, 32768) + acyclic_bit(word, 2) + acyclic_bit(word, 4) + acyclic_bit(word, 8))
+        + acyclic_life_cell(word, 32768, acyclic_bit(word, 1024) + acyclic_bit(word, 2048) + acyclic_bit(word, 256) + acyclic_bit(word, 16384) + acyclic_bit(word, 4096) + acyclic_bit(word, 4) + acyclic_bit(word, 8) + acyclic_bit(word, 1));
+}

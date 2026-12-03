@@ -1,0 +1,56 @@
+name: Exact acyclic Biology Rust backend qualification
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backend:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - backend: rust
+            repository: atto-source.rs
+            commit: ceb4adf4f2be69348e77d38fca2dbc0049ae135e
+            tree: cbb45f75b4dee227ff8f83d377b9c7815a2dc836
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact Biology and compiler sources
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          REPOSITORY: ${{ matrix.repository }}
+          COMPILER_HEAD: ${{ matrix.commit }}
+          COMPILER_TREE: ${{ matrix.tree }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          echo "BIOLOGY_HEAD=$EXPECTED_HEAD"
+          echo "BIOLOGY_TREE=$(git rev-parse 'HEAD^{tree}')"
+          export GIT_TERMINAL_PROMPT=0
+          git init "$RUNNER_TEMP/compiler"
+          git -C "$RUNNER_TEMP/compiler" -c credential.helper= fetch --no-tags --depth=1 "https://github.com/atto-lang/$REPOSITORY.git" "$COMPILER_HEAD"
+          git -C "$RUNNER_TEMP/compiler" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/compiler" rev-parse HEAD)" = "$COMPILER_HEAD"
+          test "$(git -C "$RUNNER_TEMP/compiler" rev-parse 'HEAD^{tree}')" = "$COMPILER_TREE"
+          echo "COMPILER_HEAD=$COMPILER_HEAD"
+          echo "COMPILER_TREE=$COMPILER_TREE"
+          cat src/acyclic.atto tests/acyclic.atto > "$RUNNER_TEMP/acyclic.atto"
+          sha256sum "$RUNNER_TEMP/acyclic.atto"
+          test "$(sha256sum "$RUNNER_TEMP/acyclic.atto" | cut -d' ' -f1)" = 82e46cc0c770b9526da5ded814cb631f3f4e6972971dc2877ed4c6e1b102560b
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        if: matrix.backend == 'net'
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install Native AOT prerequisites
+        if: matrix.backend == 'net'
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev binutils
+      - name: Compile and execute original acyclic AttoLang guest
+        env:
+          BACKEND: ${{ matrix.backend }}
+        run: bash scripts/qualify-rust.sh "$BACKEND" "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/acyclic.atto"

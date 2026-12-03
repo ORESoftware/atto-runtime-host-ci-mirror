@@ -1,0 +1,45 @@
+name: NET NativeAOT acyclic automata bounded CFG harness
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  net:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify exact inputs and generate bounded test-only harness
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD 'HEAD^{tree}'
+          git hash-object src/acyclic.atto tests/acyclic.atto scripts/net-bounded-harness.mjs
+          node scripts/net-bounded-harness.mjs src/acyclic.atto tests/acyclic.atto "$RUNNER_TEMP/bounded.atto"
+          sudo apt-get update -qq
+          sudo apt-get install -y clang zlib1g-dev binutils
+          export GIT_TERMINAL_PROMPT=0
+          git init "$RUNNER_TEMP/compiler"
+          git -C "$RUNNER_TEMP/compiler" -c credential.helper= fetch --no-tags --depth=1 https://github.com/atto-lang/atto-source.net.git 447461891857ec54568dbca029a197b2fdb7a8af
+          git -C "$RUNNER_TEMP/compiler" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/compiler" rev-parse HEAD)" = 447461891857ec54568dbca029a197b2fdb7a8af
+          test "$(git -C "$RUNNER_TEMP/compiler" rev-parse 'HEAD^{tree}')" = abe59928c0737f8bd59299ad763065ab50b9078a
+          git -C "$RUNNER_TEMP/compiler" rev-parse HEAD 'HEAD^{tree}'
+      - name: Publish and execute actual NativeAOT guest
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/compiler"
+          bash scripts/publish-linux.sh "$RUNNER_TEMP/bounded.atto" artifacts/biology-bounded
+          test -x artifacts/biology-bounded/linux-x64/oreslang-app
+          sha256sum artifacts/compiler/linux-x64/oresnet artifacts/biology-bounded/linux-x64/oreslang-app "$RUNNER_TEMP/bounded.atto"
+          test "$(timeout 120 artifacts/biology-bounded/linux-x64/oreslang-app)" = 0
+          echo 'EXECUTED_NET_NATIVEAOT acyclic source unchanged; partitioned test harness checks=128 result=0'
