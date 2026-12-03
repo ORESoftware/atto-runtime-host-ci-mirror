@@ -26,8 +26,13 @@ jobs:
           git -C "$RUNNER_TEMP/atto-js" -c credential.helper= fetch --no-tags --depth=1 https://github.com/atto-lang/atto-source.js.git d879ca4ee1475869afaa49d9b4b9a63f3afeb2ab
           git -C "$RUNNER_TEMP/atto-js" checkout --detach FETCH_HEAD
           test "$(git -C "$RUNNER_TEMP/atto-js" rev-parse HEAD)" = d879ca4ee1475869afaa49d9b4b9a63f3afeb2ab
-          git -C "$RUNNER_TEMP/atto-js" rev-parse 'HEAD^{tree}'
+          test "$(git -C "$RUNNER_TEMP/atto-js" rev-parse 'HEAD^{tree}')" = 51d1d3ad1ef4f8eb96a2c7b49b4c18106587fb29
           node --version
+      - name: Audit original fixture admission and execute the acyclic control
+        run: |
+          set -euo pipefail
+          export ATTO_JS_ROOT="$RUNNER_TEMP/atto-js"
+          timeout 120 node scripts/qualify-js.mjs --audit
       - name: Execute original AttoLang guests as generated ESM
         run: |
           set -euo pipefail
