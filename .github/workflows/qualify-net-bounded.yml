@@ -41,5 +41,6 @@ jobs:
           bash scripts/publish-linux.sh "$RUNNER_TEMP/bounded.atto" artifacts/biology-bounded
           test -x artifacts/biology-bounded/linux-x64/oreslang-app
           sha256sum artifacts/compiler/linux-x64/oresnet artifacts/biology-bounded/linux-x64/oreslang-app "$RUNNER_TEMP/bounded.atto"
-          test "$(timeout 120 artifacts/biology-bounded/linux-x64/oreslang-app)" = 0
+          result=$(timeout 120 artifacts/biology-bounded/linux-x64/oreslang-app)
+          test "$result" = 0
           echo 'EXECUTED_NET_NATIVEAOT acyclic source unchanged; partitioned test harness checks=128 result=0'
