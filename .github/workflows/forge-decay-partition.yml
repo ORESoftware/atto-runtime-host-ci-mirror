@@ -46,7 +46,8 @@ jobs:
               exe="$dir/batch-$batch-O$opt"
               c++ -std=c++20 -Wall -Wextra -Werror "-O$opt" "-I$RUNNER_TEMP/compiler/include" "$dir/batch-$batch.cpp" -o "$exe"
               sha256sum "$exe"
-              test "$(timeout 120 "$exe")" = 0
+              result=$(timeout 120 "$exe")
+              test "$result" = 0
               echo "EXECUTED_FORGE_DECAY batch=$batch optimization=$opt checks=16"
             done
           done
