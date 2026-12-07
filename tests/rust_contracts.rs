@@ -246,6 +246,7 @@ fn gateway_schema_typespec_and_wit_field_projections_match() {
         ("ingress-service","gateway-ingress-service"),
         ("worker-dispatch","gateway-worker-dispatch"),
         ("raw-listener-min-replicas","u32"),
+        ("queue-dispatcher-min-replicas","u32"),
         ("max-connections","u32"),
         ("max-frame-bytes","u32"),
         ("max-inflight-requests","u32"),
