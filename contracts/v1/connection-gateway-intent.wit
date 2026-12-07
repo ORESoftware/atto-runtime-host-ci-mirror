@@ -28,7 +28,7 @@ interface connection-gateway-host {
     ingress-profile: gateway-ingress-profile,
     ingress-service: gateway-ingress-service,
     worker-dispatch: gateway-worker-dispatch,
-    listener-min-replicas: u32,
+    raw-listener-min-replicas: u32,
     max-connections: u32,
     max-frame-bytes: u32,
     max-inflight-requests: u32,
