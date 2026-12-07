@@ -3,7 +3,7 @@ namespace Atto.Cloud.Contracts.V1;
 alias CloudProvider = "aws" | "gcp";
 alias GatewayIngressProfile = "raw_tcp_listener" | "managed_websocket";
 alias GatewayIngressService = "aws_ecs_fargate_nlb" | "aws_api_gateway_websocket" | "gcp_gke_external_tcp_lb" | "gcp_cloud_run_websocket";
-alias GatewayWorkerDispatch = "aws_sqs_lambda" | "gcp_pubsub_push_cloud_run";
+alias GatewayWorkerDispatch = "aws_sqs_event_source_lambda" | "aws_sqs_pull_lambda" | "gcp_pubsub_push_cloud_run" | "gcp_pubsub_pull_cloud_run";
 
 // A non-authoritative deployment request. Authorization must bind the exact
 // tenant_id to the authenticated principal at the control-plane boundary.
@@ -25,6 +25,9 @@ model ConnectionGatewayIntent {
   ingress_profile: GatewayIngressProfile;
   ingress_service: GatewayIngressService;
   worker_dispatch: GatewayWorkerDispatch;
+  @minValue(0)
+  @maxValue(1000)
+  queue_dispatcher_min_replicas: uint32;
   @minValue(0)
   @maxValue(1000)
   raw_listener_min_replicas: uint32;
