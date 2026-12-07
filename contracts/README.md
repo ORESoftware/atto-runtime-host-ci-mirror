@@ -28,6 +28,12 @@ implement listeners or workers, authorize a caller, or certify an AttoLang guest
 The Rust test suite checks JSON Schema and TypeSpec/WIT field projection plus
 negative provider-pairing and resource-boundary cases.
 
+## Connection gateway dispatch choices
+
+The versioned connection-gateway intent distinguishes provider-managed triggers from an Atto-resident pull dispatcher. SQS event-source/Lambda and Pub/Sub push/Cloud Run are managed activation modes. SQS-pull/Lambda and Pub/Sub-pull/Cloud Run require a continuously running ChannelActor/dispatcher with a nonzero minimum replica count. A zero-replica process cannot consume a pull queue.
+
+This is separate from the raw TCP listener's minimum serving replicas: managed WebSocket ingress may use zero Atto raw-listener replicas while still using an Atto-resident queue dispatcher if the pull mode is selected.
+
 ## Rust-first tests and CI
 
 Run cargo +1.88.0 test --all-targets to exercise the Rust strict decoder,
