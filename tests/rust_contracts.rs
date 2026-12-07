@@ -124,8 +124,9 @@ fn gateway_intent() -> Value {
         "provider":"aws",
         "ingress_profile":"raw_tcp_listener",
         "ingress_service":"aws_ecs_fargate_nlb",
-        "worker_dispatch":"aws_sqs_lambda",
+        "worker_dispatch":"aws_sqs_event_source_lambda",
         "raw_listener_min_replicas":2,
+        "queue_dispatcher_min_replicas":0,
         "max_connections":10000,
         "max_frame_bytes":65536,
         "max_inflight_requests":256,
@@ -142,18 +143,23 @@ fn check_gateway(v:&Value)->Result<Value,String>{
 fn gateway_intent_accepts_only_the_four_provider_profile_pairs() {
     assert!(jsonschema::draft202012::meta::is_valid(&gateway_schema()));
     let profiles = [
-        ("aws","raw_tcp_listener","aws_ecs_fargate_nlb","aws_sqs_lambda",2),
-        ("aws","managed_websocket","aws_api_gateway_websocket","aws_sqs_lambda",0),
-        ("gcp","raw_tcp_listener","gcp_gke_external_tcp_lb","gcp_pubsub_push_cloud_run",2),
-        ("gcp","managed_websocket","gcp_cloud_run_websocket","gcp_pubsub_push_cloud_run",0),
+        ("aws","raw_tcp_listener","aws_ecs_fargate_nlb","aws_sqs_event_source_lambda",2,0),
+        ("aws","raw_tcp_listener","aws_ecs_fargate_nlb","aws_sqs_pull_lambda",2,1),
+        ("aws","managed_websocket","aws_api_gateway_websocket","aws_sqs_event_source_lambda",0,0),
+        ("aws","managed_websocket","aws_api_gateway_websocket","aws_sqs_pull_lambda",0,1),
+        ("gcp","raw_tcp_listener","gcp_gke_external_tcp_lb","gcp_pubsub_push_cloud_run",2,0),
+        ("gcp","raw_tcp_listener","gcp_gke_external_tcp_lb","gcp_pubsub_pull_cloud_run",2,1),
+        ("gcp","managed_websocket","gcp_cloud_run_websocket","gcp_pubsub_push_cloud_run",0,0),
+        ("gcp","managed_websocket","gcp_cloud_run_websocket","gcp_pubsub_pull_cloud_run",0,1),
     ];
-    for (provider,profile,ingress,worker,listener_replicas) in profiles {
+    for (provider,profile,ingress,worker,listener_replicas,dispatcher_replicas) in profiles {
         let mut value=gateway_intent();
         value["provider"]=json!(provider);
         value["ingress_profile"]=json!(profile);
         value["ingress_service"]=json!(ingress);
         value["worker_dispatch"]=json!(worker);
         value["raw_listener_min_replicas"]=json!(listener_replicas);
+        value["queue_dispatcher_min_replicas"]=json!(dispatcher_replicas);
         assert_eq!(check_gateway(&value).unwrap(),value);
     }
 }
@@ -161,8 +167,7 @@ fn gateway_intent_accepts_only_the_four_provider_profile_pairs() {
 #[test]
 fn gateway_intent_rejects_cross_provider_and_mismatched_ingress_worker_pairs() {
     let invalid = [
-        ("aws","raw_tcp_listener","gcp_gke_external_tcp_lb","aws_sqs_lambda"),
-        ("aws","raw_tcp_listener","aws_ecs_fargate_nlb","gcp_pubsub_push_cloud_run"),
+        ("aws","raw_tcp_listener","gcp_gke_external_tcp_lb","aws_sqs_event_source_lambda"),
         ("gcp","managed_websocket","aws_api_gateway_websocket","gcp_pubsub_push_cloud_run"),
         ("gcp","raw_tcp_listener","gcp_cloud_run_websocket","gcp_pubsub_push_cloud_run"),
         ("aws","managed_websocket","aws_ecs_fargate_nlb","aws_sqs_lambda"),
@@ -203,6 +208,14 @@ fn gateway_intent_enforces_always_on_listener_and_bounded_resource_limits() {
     value["ingress_profile"]=json!("managed_websocket");
     value["ingress_service"]=json!("aws_api_gateway_websocket");
     value["raw_listener_min_replicas"]=json!(1);
+    assert!(check_gateway(&value).is_err());
+    value=gateway_intent();
+    value["worker_dispatch"]=json!("aws_sqs_pull_lambda");
+    value["queue_dispatcher_min_replicas"]=json!(0);
+    assert!(check_gateway(&value).is_err());
+    value=gateway_intent();
+    value["worker_dispatch"]=json!("aws_sqs_event_source_lambda");
+    value["queue_dispatcher_min_replicas"]=json!(1);
     assert!(check_gateway(&value).is_err());
 }
 
@@ -249,7 +262,7 @@ fn gateway_schema_typespec_and_wit_field_projections_match() {
         ("deployment_id","string"),("provider","CloudProvider"),
         ("ingress_profile","GatewayIngressProfile"),("ingress_service","GatewayIngressService"),
         ("worker_dispatch","GatewayWorkerDispatch"),("raw_listener_min_replicas","uint32"),
-        ("max_connections","uint32"),("max_frame_bytes","uint32"),
+        ("queue_dispatcher_min_replicas","uint32"),("max_connections","uint32"),("max_frame_bytes","uint32"),
         ("max_inflight_requests","uint32"),("heartbeat_interval_ms","uint32"),
         ("tls_profile_id","string"),("reply_channel_id","string"),
     ] {
