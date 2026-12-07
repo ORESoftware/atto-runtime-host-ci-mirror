@@ -42,10 +42,10 @@ model ConnectionGatewayIntent {
   heartbeat_interval_ms: uint32;
   @minLength(1)
   @maxLength(128)
-  @pattern("^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\\\\s\\\\S])")
+  @pattern("^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\\s\\S])")
   tls_profile_id: string;
   @minLength(1)
   @maxLength(128)
-  @pattern("^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\\\\s\\\\S])")
+  @pattern("^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\\s\\S])")
   reply_channel_id: string;
 }
