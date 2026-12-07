@@ -4,6 +4,30 @@ JSON Schema 2020-12 defines the normative deployment JSON ingress shape.
 TypeSpec models typed deployment intent and WIT defines proposed component
 host imports. These draft files are not an implemented production API.
 
+## Long-lived connection gateway intent v1 (additive proposal)
+
+`v1/connection-gateway-intent.schema.json`, `v1/connection-gateway-intent.tsp`, and
+`v1/connection-gateway-intent.wit` define a separate provider-specific intent for
+a persistent connection edge plus an ephemeral worker bridge. It does not change
+the existing generic deployment-intent v1 shape.
+
+The contract admits only four coherent profiles:
+- AWS raw TCP: ECS/Fargate + NLB with SQS -> Lambda.
+- AWS managed WebSocket: API Gateway WebSocket with SQS -> Lambda.
+- GCP raw TCP: GKE + external TCP load balancing with Pub/Sub push -> Cloud Run.
+- GCP managed WebSocket: Cloud Run WebSocket with Pub/Sub push -> Cloud Run worker.
+
+The schema rejects cross-provider pairings and requires bounded listener replicas,
+connections, frame size, in-flight requests, heartbeat interval and opaque
+host-managed TLS/reply-channel profile IDs. It carries no private key, credential,
+queue URL or arbitrary worker URL. A syntactically valid tenant ID still requires
+independent principal-to-tenant authorization.
+
+This is a control-plane request shape only. It does not create cloud resources,
+implement listeners or workers, authorize a caller, or certify an AttoLang guest.
+The Rust test suite checks JSON Schema and TypeSpec/WIT field projection plus
+negative provider-pairing and resource-boundary cases.
+
 ## Rust-first tests and CI
 
 Run cargo +1.88.0 test --all-targets to exercise the Rust strict decoder,
