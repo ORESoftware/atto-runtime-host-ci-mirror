@@ -13,6 +13,17 @@ This is a versioned companion contract to deployment-intent v1. It does not modi
 
 The JSON Schema's `oneOf` combinations reject cross-provider or semantically mismatched configurations. For example, an AWS ingress cannot select a GCP Pub/Sub worker adapter.
 
+## Queue dispatch modes
+
+The contract separates two activation strategies for the same worker bridge:
+
+- `aws_sqs_event_source_lambda` / `gcp_pubsub_push_cloud_run`: the cloud provider manages queue detection and invokes the worker. The Atto ChannelActor publishes durable requests and routes replies; it does not run a pull loop.
+- `aws_sqs_pull_lambda` / `gcp_pubsub_pull_cloud_run`: a resident Atto ChannelActor (or dedicated Atto queue-dispatcher service) pulls bounded batches and forwards them to the worker adapter. This dispatcher must have `queue_dispatcher_min_replicas >= 1`, a bounded in-flight lease/visibility window, and a running placement. It cannot scale to zero and still claim to consume a pull queue.
+
+For provider-managed activation, `queue_dispatcher_min_replicas` is exactly zero. For raw TCP, `raw_listener_min_replicas` is at least one irrespective of queue mode. For managed WebSocket ingress, raw-listener replicas are exactly zero because the provider WebSocket edge owns the physical connection.
+
+A resident puller must extend visibility/ack deadlines while work is in flight, stop pulling at capacity, and release or allow redelivery after known failure. It must not ACK merely because a worker invocation was started. Queue admission, worker-effect receipt and client delivery remain separate acknowledgements.
+
 ## Intent fields and authority
 
 - `request_id` is the idempotency key for control-plane operations.
