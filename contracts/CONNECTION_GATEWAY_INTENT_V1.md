@@ -19,7 +19,7 @@ The JSON Schema's `oneOf` combinations reject cross-provider or semantically mis
 - `tenant_id` is untrusted request data. The control plane must derive and compare tenant authority from the authenticated principal.
 - `deployment_id` is a bounded logical deployment identifier.
 - `tls_profile_id` and `reply_channel_id` are opaque, host-managed resource references, never secrets, raw URLs or credentials.
-- `listener_min_replicas` is at least one because a raw TCP listener cannot accept connections while its process has scaled to zero. A managed WebSocket edge may use its provider's own front door, but the worker still remains ephemeral.
+- `raw_listener_min_replicas` is at least one because a raw TCP listener cannot accept connections while its process has scaled to zero. A managed WebSocket edge may use its provider's own front door, but the worker still remains ephemeral.
 - `max_connections`, `max_frame_bytes`, `max_inflight_requests` and `heartbeat_interval_ms` are explicit resource budgets.
 
 Schema validation does not authorize a deployment, provision cloud resources, validate TLS configuration, or prove the resulting service is live. The implementation must separately authenticate the caller, enforce per-tenant quotas/capabilities, verify provider availability, and return observable deployment/health receipts.
