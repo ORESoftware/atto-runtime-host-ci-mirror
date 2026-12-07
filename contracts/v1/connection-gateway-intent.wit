@@ -1,0 +1,47 @@
+package atto:cloud-contracts@1.0.0;
+
+interface connection-gateway-host {
+  enum cloud-provider { aws, gcp }
+  enum gateway-ingress-profile { raw-tcp-listener, managed-websocket }
+  enum gateway-ingress-service {
+    aws-ecs-fargate-nlb,
+    aws-api-gateway-websocket,
+    gcp-gke-external-tcp-lb,
+    gcp-cloud-run-websocket
+  }
+  enum gateway-worker-dispatch { aws-sqs-lambda, gcp-pubsub-push-cloud-run }
+  enum gateway-error {
+    unauthorized,
+    quota-exceeded,
+    invalid-intent,
+    unsupported-provider-profile,
+    listener-unavailable,
+    queue-unavailable
+  }
+
+  record connection-gateway-intent {
+    version: u32,
+    request-id: string,
+    tenant-id: string,
+    deployment-id: string,
+    provider: cloud-provider,
+    ingress-profile: gateway-ingress-profile,
+    ingress-service: gateway-ingress-service,
+    worker-dispatch: gateway-worker-dispatch,
+    listener-min-replicas: u32,
+    max-connections: u32,
+    max-frame-bytes: u32,
+    max-inflight-requests: u32,
+    heartbeat-interval-ms: u32,
+    tls-profile-id: string,
+    reply-channel-id: string,
+  }
+
+  // The result is a non-secret deployment-operation reference, not proof that
+  // a listener is healthy or that an application connection was accepted.
+  prepare: func(intent: connection-gateway-intent) -> result<string, gateway-error>;
+}
+
+world connection-gateway-component {
+  import connection-gateway-host;
+}
