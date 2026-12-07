@@ -17,8 +17,7 @@ The contract admits four ingress/service combinations and supports two worker-di
 - GCP raw TCP: GKE + external TCP load balancing with either Pub/Sub push -> Cloud Run or an Atto-resident Pub/Sub pull dispatcher -> Cloud Run.
 - GCP managed WebSocket: Cloud Run WebSocket with either Pub/Sub push -> Cloud Run worker or an Atto-resident Pub/Sub pull dispatcher -> Cloud Run worker.
 
-The schema rejects cross-provider pairings and requires bounded listener replicas,
-connections, frame size, in-flight requests, heartbeat interval and opaque
+The schema rejects cross-provider pairings and requires `raw_listener_min_replicas >= 1` for raw TCP (0 for managed WebSocket) plus `queue_dispatcher_min_replicas >= 1` for Atto-resident pull (0 for provider-managed triggers). It also bounds connections, frame size, in-flight requests, and heartbeat interval, with opaque
 host-managed TLS/reply-channel profile IDs. It carries no private key, credential,
 queue URL or arbitrary worker URL. A syntactically valid tenant ID still requires
 independent principal-to-tenant authorization.
