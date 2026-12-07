@@ -9,7 +9,7 @@ interface connection-gateway-host {
     gcp-gke-external-tcp-lb,
     gcp-cloud-run-websocket
   }
-  enum gateway-worker-dispatch { aws-sqs-lambda, gcp-pubsub-push-cloud-run }
+  enum gateway-worker-dispatch { aws-sqs-event-source-lambda, aws-sqs-pull-lambda, gcp-pubsub-push-cloud-run, gcp-pubsub-pull-cloud-run }
   enum gateway-error {
     unauthorized,
     quota-exceeded,
@@ -29,6 +29,7 @@ interface connection-gateway-host {
     ingress-service: gateway-ingress-service,
     worker-dispatch: gateway-worker-dispatch,
     raw-listener-min-replicas: u32,
+    queue-dispatcher-min-replicas: u32,
     max-connections: u32,
     max-frame-bytes: u32,
     max-inflight-requests: u32,
