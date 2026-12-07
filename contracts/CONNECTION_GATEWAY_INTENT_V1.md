@@ -35,3 +35,12 @@ This schema is additive and separately versioned. Existing `deployment-intent.sc
 ## Non-goals
 
 No actual AWS/GCP resource provisioning, listener implementation, worker adapter, network policy, runtime hosting, billing, or public API launch is performed by adding this contract.
+
+
+## Coordinated AttoCo implementation proposals
+
+- Network ingress and session policy: [atto-network.rs #5](https://github.com/atto-co/atto-network.rs/pull/5).
+- AWS/GCP IaC deployment profiles: [atto-infra #3](https://github.com/atto-co/atto-infra/pull/3).
+- Portable AttoLang architecture: [atto-spec #586](https://github.com/atto-lang/atto-spec/pull/586).
+- Shared cross-backend session/worker contract: [atto-common-source #287](https://github.com/atto-lang/atto-common-source/pull/287).
+- Conformance registry: [atto-platform-conformance #1561](https://github.com/atto-lang/atto-platform-conformance/pull/1561).
