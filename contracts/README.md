@@ -11,11 +11,11 @@ host imports. These draft files are not an implemented production API.
 a persistent connection edge plus an ephemeral worker bridge. It does not change
 the existing generic deployment-intent v1 shape.
 
-The contract admits only four coherent profiles:
-- AWS raw TCP: ECS/Fargate + NLB with SQS -> Lambda.
-- AWS managed WebSocket: API Gateway WebSocket with SQS -> Lambda.
-- GCP raw TCP: GKE + external TCP load balancing with Pub/Sub push -> Cloud Run.
-- GCP managed WebSocket: Cloud Run WebSocket with Pub/Sub push -> Cloud Run worker.
+The contract admits four ingress/service combinations and supports two worker-dispatch modes for each (eight coherent profiles):
+- AWS raw TCP: ECS/Fargate + NLB with either SQS event-source mapping -> Lambda or an Atto-resident SQS pull dispatcher -> Lambda.
+- AWS managed WebSocket: API Gateway WebSocket with either SQS event-source mapping -> Lambda or an Atto-resident SQS pull dispatcher -> Lambda.
+- GCP raw TCP: GKE + external TCP load balancing with either Pub/Sub push -> Cloud Run or an Atto-resident Pub/Sub pull dispatcher -> Cloud Run.
+- GCP managed WebSocket: Cloud Run WebSocket with either Pub/Sub push -> Cloud Run worker or an Atto-resident Pub/Sub pull dispatcher -> Cloud Run worker.
 
 The schema rejects cross-provider pairings and requires bounded listener replicas,
 connections, frame size, in-flight requests, heartbeat interval and opaque
