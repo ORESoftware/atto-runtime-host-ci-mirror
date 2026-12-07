@@ -25,9 +25,9 @@ model ConnectionGatewayIntent {
   ingress_profile: GatewayIngressProfile;
   ingress_service: GatewayIngressService;
   worker_dispatch: GatewayWorkerDispatch;
-  @minValue(1)
+  @minValue(0)
   @maxValue(1000)
-  listener_min_replicas: uint32;
+  raw_listener_min_replicas: uint32;
   @minValue(1)
   @maxValue(1000000)
   max_connections: uint32;
