@@ -48,8 +48,10 @@
     },
     "worker_dispatch": {
       "enum": [
-        "aws_sqs_lambda",
-        "gcp_pubsub_push_cloud_run"
+        "aws_sqs_event_source_lambda",
+        "aws_sqs_pull_lambda",
+        "gcp_pubsub_push_cloud_run",
+        "gcp_pubsub_pull_cloud_run"
       ]
     },
     "max_connections": {
@@ -88,6 +90,11 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 1000
+    },
+    "queue_dispatcher_min_replicas": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000
     }
   },
   "required": [
@@ -105,7 +112,8 @@
     "max_inflight_requests",
     "heartbeat_interval_ms",
     "tls_profile_id",
-    "reply_channel_id"
+    "reply_channel_id",
+    "queue_dispatcher_min_replicas"
   ],
   "additionalProperties": false,
   "oneOf": [
@@ -121,7 +129,23 @@
           "const": "aws_ecs_fargate_nlb"
         },
         "worker_dispatch": {
-          "const": "aws_sqs_lambda"
+          "const": "aws_sqs_event_source_lambda"
+        }
+      }
+    },
+    {
+      "properties": {
+        "provider": {
+          "const": "aws"
+        },
+        "ingress_profile": {
+          "const": "raw_tcp_listener"
+        },
+        "ingress_service": {
+          "const": "aws_ecs_fargate_nlb"
+        },
+        "worker_dispatch": {
+          "const": "aws_sqs_pull_lambda"
         }
       }
     },
@@ -137,7 +161,23 @@
           "const": "aws_api_gateway_websocket"
         },
         "worker_dispatch": {
-          "const": "aws_sqs_lambda"
+          "const": "aws_sqs_event_source_lambda"
+        }
+      }
+    },
+    {
+      "properties": {
+        "provider": {
+          "const": "aws"
+        },
+        "ingress_profile": {
+          "const": "managed_websocket"
+        },
+        "ingress_service": {
+          "const": "aws_api_gateway_websocket"
+        },
+        "worker_dispatch": {
+          "const": "aws_sqs_pull_lambda"
         }
       }
     },
@@ -163,6 +203,22 @@
           "const": "gcp"
         },
         "ingress_profile": {
+          "const": "raw_tcp_listener"
+        },
+        "ingress_service": {
+          "const": "gcp_gke_external_tcp_lb"
+        },
+        "worker_dispatch": {
+          "const": "gcp_pubsub_pull_cloud_run"
+        }
+      }
+    },
+    {
+      "properties": {
+        "provider": {
+          "const": "gcp"
+        },
+        "ingress_profile": {
           "const": "managed_websocket"
         },
         "ingress_service": {
@@ -170,6 +226,22 @@
         },
         "worker_dispatch": {
           "const": "gcp_pubsub_push_cloud_run"
+        }
+      }
+    },
+    {
+      "properties": {
+        "provider": {
+          "const": "gcp"
+        },
+        "ingress_profile": {
+          "const": "managed_websocket"
+        },
+        "ingress_service": {
+          "const": "gcp_cloud_run_websocket"
+        },
+        "worker_dispatch": {
+          "const": "gcp_pubsub_pull_cloud_run"
         }
       }
     }
@@ -208,6 +280,50 @@
       "then": {
         "properties": {
           "raw_listener_min_replicas": {
+            "const": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "worker_dispatch": {
+            "enum": [
+              "aws_sqs_pull_lambda",
+              "gcp_pubsub_pull_cloud_run"
+            ]
+          }
+        },
+        "required": [
+          "worker_dispatch"
+        ]
+      },
+      "then": {
+        "properties": {
+          "queue_dispatcher_min_replicas": {
+            "minimum": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "worker_dispatch": {
+            "enum": [
+              "aws_sqs_event_source_lambda",
+              "gcp_pubsub_push_cloud_run"
+            ]
+          }
+        },
+        "required": [
+          "worker_dispatch"
+        ]
+      },
+      "then": {
+        "properties": {
+          "queue_dispatcher_min_replicas": {
             "const": 0
           }
         }
