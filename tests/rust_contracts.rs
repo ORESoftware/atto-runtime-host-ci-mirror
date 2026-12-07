@@ -140,7 +140,7 @@ fn check_gateway(v:&Value)->Result<Value,String>{
 }
 
 #[test]
-fn gateway_intent_accepts_only_the_four_provider_profile_pairs() {
+fn gateway_intent_accepts_only_the_eight_provider_and_dispatch_profiles() {
     assert!(jsonschema::draft202012::meta::is_valid(&gateway_schema()));
     let profiles = [
         ("aws","raw_tcp_listener","aws_ecs_fargate_nlb","aws_sqs_event_source_lambda",2,0),
@@ -170,7 +170,7 @@ fn gateway_intent_rejects_cross_provider_and_mismatched_ingress_worker_pairs() {
         ("aws","raw_tcp_listener","gcp_gke_external_tcp_lb","aws_sqs_event_source_lambda"),
         ("gcp","managed_websocket","aws_api_gateway_websocket","gcp_pubsub_push_cloud_run"),
         ("gcp","raw_tcp_listener","gcp_cloud_run_websocket","gcp_pubsub_push_cloud_run"),
-        ("aws","managed_websocket","aws_ecs_fargate_nlb","aws_sqs_lambda"),
+        ("aws","managed_websocket","aws_ecs_fargate_nlb","aws_sqs_event_source_lambda"),
     ];
     for (provider,profile,ingress,worker) in invalid {
         let mut value=gateway_intent();
