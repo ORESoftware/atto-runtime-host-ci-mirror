@@ -6,6 +6,9 @@ const SCHEMA: &str = include_str!("../contracts/v1/deployment-intent.schema.json
 const TSP: &str = include_str!("../contracts/v1/deployment-intent.tsp");
 const WIT: &str = include_str!("../contracts/v1/deployment-intent.wit");
 const CAP: &str = include_str!("../contracts/v1/capability-authority.wit");
+const GATEWAY_SCHEMA: &str = include_str!("../contracts/v1/connection-gateway-intent.schema.json");
+const GATEWAY_TSP: &str = include_str!("../contracts/v1/connection-gateway-intent.tsp");
+const GATEWAY_WIT: &str = include_str!("../contracts/v1/connection-gateway-intent.wit");
 
 fn schema() -> Value { serde_json::from_str(SCHEMA).unwrap() }
 fn intent() -> Value { json!({"version":1,"request_id":"req-1","tenant_id":"tenant-a",
@@ -109,4 +112,144 @@ fn capability_wit_is_opaque_with_borrow_and_consuming_revoke() {
     assert!(TSP.contains("@minValue(1048576)"));
     assert!(TSP.contains("@maxValue(1099511627776)"));
     assert!(TSP.contains("@maxValue(60000)"));
+}
+
+fn gateway_schema() -> Value { serde_json::from_str(GATEWAY_SCHEMA).unwrap() }
+fn gateway_intent() -> Value {
+    json!({
+        "version":1,
+        "request_id":"gateway-request-1",
+        "tenant_id":"Tenant_42",
+        "deployment_id":"gateway-prod-1",
+        "provider":"aws",
+        "ingress_profile":"raw_tcp_listener",
+        "ingress_service":"aws_ecs_fargate_nlb",
+        "worker_dispatch":"aws_sqs_lambda",
+        "listener_min_replicas":2,
+        "max_connections":10000,
+        "max_frame_bytes":65536,
+        "max_inflight_requests":256,
+        "heartbeat_interval_ms":30000,
+        "tls_profile_id":"tls-prod-a",
+        "reply_channel_id":"reply-prod-a"
+    })
+}
+fn check_gateway(v:&Value)->Result<Value,String>{
+    decode_and_validate(v.to_string().as_bytes(),&gateway_schema())
+}
+
+#[test]
+fn gateway_intent_accepts_only_the_four_provider_profile_pairs() {
+    assert!(jsonschema::draft202012::meta::is_valid(&gateway_schema()));
+    let profiles = [
+        ("aws","raw_tcp_listener","aws_ecs_fargate_nlb","aws_sqs_lambda"),
+        ("aws","managed_websocket","aws_api_gateway_websocket","aws_sqs_lambda"),
+        ("gcp","raw_tcp_listener","gcp_gke_external_tcp_lb","gcp_pubsub_push_cloud_run"),
+        ("gcp","managed_websocket","gcp_cloud_run_websocket","gcp_pubsub_push_cloud_run"),
+    ];
+    for (provider,profile,ingress,worker) in profiles {
+        let mut value=gateway_intent();
+        value["provider"]=json!(provider);
+        value["ingress_profile"]=json!(profile);
+        value["ingress_service"]=json!(ingress);
+        value["worker_dispatch"]=json!(worker);
+        assert_eq!(check_gateway(&value).unwrap(),value);
+    }
+}
+
+#[test]
+fn gateway_intent_rejects_cross_provider_and_mismatched_ingress_worker_pairs() {
+    let invalid = [
+        ("aws","raw_tcp_listener","gcp_gke_external_tcp_lb","aws_sqs_lambda"),
+        ("aws","raw_tcp_listener","aws_ecs_fargate_nlb","gcp_pubsub_push_cloud_run"),
+        ("gcp","managed_websocket","aws_api_gateway_websocket","gcp_pubsub_push_cloud_run"),
+        ("gcp","raw_tcp_listener","gcp_cloud_run_websocket","gcp_pubsub_push_cloud_run"),
+        ("aws","managed_websocket","aws_ecs_fargate_nlb","aws_sqs_lambda"),
+    ];
+    for (provider,profile,ingress,worker) in invalid {
+        let mut value=gateway_intent();
+        value["provider"]=json!(provider);
+        value["ingress_profile"]=json!(profile);
+        value["ingress_service"]=json!(ingress);
+        value["worker_dispatch"]=json!(worker);
+        assert!(check_gateway(&value).is_err(),"accepted mismatched profile: {value}");
+    }
+}
+
+#[test]
+fn gateway_intent_enforces_always_on_listener_and_bounded_resource_limits() {
+    let mut value=gateway_intent();
+    for (field,bad) in [
+        ("listener_min_replicas",json!(0)),
+        ("listener_min_replicas",json!(1001)),
+        ("max_connections",json!(0)),
+        ("max_connections",json!(1000001)),
+        ("max_frame_bytes",json!(0)),
+        ("max_frame_bytes",json!(131073)),
+        ("max_inflight_requests",json!(0)),
+        ("max_inflight_requests",json!(65537)),
+        ("heartbeat_interval_ms",json!(999)),
+        ("heartbeat_interval_ms",json!(300001)),
+    ] {
+        value[field]=bad;
+        assert!(check_gateway(&value).is_err(),"accepted invalid {field}: {value}");
+        value=gateway_intent();
+    }
+    // A raw listener must never be deployed with zero listener replicas.
+    value["listener_min_replicas"]=json!(0);
+    assert!(check_gateway(&value).is_err());
+}
+
+#[test]
+fn gateway_intent_rejects_credentials_urls_and_unknown_fields() {
+    for field in ["password","access_token","private_key","credential_json","worker_url","queue_url"] {
+        let mut value=gateway_intent();
+        value[field]=json!("not-authorized");
+        assert!(check_gateway(&value).is_err(),"accepted forbidden field {field}");
+    }
+    let mut value=gateway_intent();
+    value["tls_profile_id"]=json!("https://example.test/secret");
+    assert!(check_gateway(&value).is_err());
+    let mut value=gateway_intent();
+    value["reply_channel_id"]=json!("projects/my-project/topics/reply");
+    assert!(check_gateway(&value).is_err());
+}
+
+#[test]
+fn gateway_schema_typespec_and_wit_field_projections_match() {
+    let expected: BTreeMap<String,String> = [
+        ("version","u32"),
+        ("request-id","string"),
+        ("tenant-id","string"),
+        ("deployment-id","string"),
+        ("provider","cloud-provider"),
+        ("ingress-profile","gateway-ingress-profile"),
+        ("ingress-service","gateway-ingress-service"),
+        ("worker-dispatch","gateway-worker-dispatch"),
+        ("listener-min-replicas","u32"),
+        ("max-connections","u32"),
+        ("max-frame-bytes","u32"),
+        ("max-inflight-requests","u32"),
+        ("heartbeat-interval-ms","u32"),
+        ("tls-profile-id","string"),
+        ("reply-channel-id","string"),
+    ].into_iter().map(|(k,v)|(k.into(),v.into())).collect();
+    assert_eq!(wit_fields(GATEWAY_WIT,"connection-gateway-intent"),expected);
+    let json_fields:BTreeSet<_>=gateway_schema()["properties"].as_object().unwrap().keys().cloned().collect();
+    assert_eq!(json_fields,expected.keys().map(|x|x.replace('-',"_")).collect());
+    let types=typespec_fields(GATEWAY_TSP);
+    for (name,typ) in [
+        ("version","1"),("request_id","string"),("tenant_id","string"),
+        ("deployment_id","string"),("provider","CloudProvider"),
+        ("ingress_profile","GatewayIngressProfile"),("ingress_service","GatewayIngressService"),
+        ("worker_dispatch","GatewayWorkerDispatch"),("listener_min_replicas","uint32"),
+        ("max_connections","uint32"),("max_frame_bytes","uint32"),
+        ("max_inflight_requests","uint32"),("heartbeat_interval_ms","uint32"),
+        ("tls_profile_id","string"),("reply_channel_id","string"),
+    ] {
+        assert_eq!(types[name],BTreeSet::from([typ.to_string()]),"TypeSpec field {name}");
+    }
+    assert_ne!(wit_fields(&GATEWAY_WIT.replace("max-connections: u32","max-connections: u64"),
+        "connection-gateway-intent"),expected);
+    assert_ne!(typespec_fields(&GATEWAY_TSP.replace("max_connections: uint32;","max_connections: string;")),types);
 }
