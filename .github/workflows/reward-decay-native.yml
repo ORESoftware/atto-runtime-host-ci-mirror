@@ -79,6 +79,9 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Verify native exit and timeout handling
+        if: matrix.backend == 'net'
+        run: bash tests/check-native-result.sh
       - name: Pin exact application and compiler trees
         env:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
