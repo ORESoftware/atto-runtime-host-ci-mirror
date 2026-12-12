@@ -22,6 +22,17 @@ const fixtures = [
 if (audit) {
     // Demonstrate that this compiler can execute the separately qualified acyclic guest.
     await import('./qualify-js-acyclic.mjs');
+    const reducedFixtures = [
+        ['js-recursion', recursion],
+        ['js-branch-local', 'error: program v2: LOCAL_BRANCH_SCOPE_UNSUPPORTED at 3:13'],
+    ];
+    for (const [name, message] of reducedFixtures) {
+        const source = await readFile('tests/admission/' + name + '.atto', 'utf8');
+        const expected = { name: 'ProgramCompileError', message };
+        assert.throws(() => compileToProgramIRV2(source), expected, name + ' IR admission changed');
+        assert.throws(() => compileProgramV2(source), expected, name + ' ESM admission changed');
+        console.log(JSON.stringify({ kind: 'UNSUPPORTED_JS_REDUCED', name, diagnostic: message }));
+    }
 }
 
 for (const [name, kernel, expectedHash, message] of fixtures) {

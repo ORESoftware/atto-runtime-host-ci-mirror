@@ -1,0 +1,7 @@
+pub fnc main(): int {
+    if 1 == 1 then
+        val result: int = 0;
+        return result;
+    fi
+    return 1;
+}

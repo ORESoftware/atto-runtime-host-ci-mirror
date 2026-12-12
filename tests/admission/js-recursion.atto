@@ -1,0 +1,8 @@
+fnc countdown(int remaining): int {
+    if remaining == 0 then return 0; fi
+    return countdown(remaining - 1);
+}
+
+pub fnc main(): int {
+    return countdown(1);
+}
