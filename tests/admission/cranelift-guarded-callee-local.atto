@@ -1,0 +1,13 @@
+fnc strip(int word, int high, int target): int {
+    if high > target then return 1; fi
+    return word;
+}
+
+fnc bit(int word, int weight): int {
+    val result: int = strip(word, 32768, weight);
+    return result;
+}
+
+pub fnc main(): int {
+    return bit(0, 1);
+}

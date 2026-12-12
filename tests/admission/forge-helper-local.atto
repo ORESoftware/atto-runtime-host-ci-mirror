@@ -1,0 +1,8 @@
+fnc probe(int input): int {
+    val result: int = input;
+    return result;
+}
+
+fnc main(): int {
+    return probe(0);
+}
