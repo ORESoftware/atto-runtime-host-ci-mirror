@@ -1,0 +1,8 @@
+pub fnc probe(int input): int {
+    if input < 0 then return -1; fi
+    return input;
+}
+
+fnc main(): int {
+    return probe(0);
+}

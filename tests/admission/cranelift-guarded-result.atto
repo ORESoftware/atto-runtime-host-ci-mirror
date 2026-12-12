@@ -1,0 +1,9 @@
+fnc probe(): int {
+    return 0;
+}
+
+pub fnc main(): int {
+    val result: int = probe();
+    if result != 0 then return result; fi
+    return 0;
+}
