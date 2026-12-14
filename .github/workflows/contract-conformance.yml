@@ -14,6 +14,27 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Prove exact PR-head source tree and contract blob identity
+        shell: bash
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          for f in .github/workflows/contract-conformance.yml \
+              Cargo.toml Cargo.lock src/lib.rs tests/rust_contracts.rs \
+              contracts/v1/deployment-intent.schema.json \
+              contracts/v1/deployment-intent.tsp \
+              contracts/v1/deployment-intent.wit \
+              contracts/v1/capability-authority.wit; do
+            test -f "$f"
+            test ! -L "$f"
+            test "$(git hash-object "$f")" = "$(git rev-parse "HEAD:$f")"
+            git rev-parse "HEAD:$f"
+          done
       - run: rustup toolchain install 1.88.0 --profile minimal
       - run: cargo +1.88.0 test --locked --all-targets --verbose
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020

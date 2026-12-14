@@ -110,3 +110,65 @@ fn capability_wit_is_opaque_with_borrow_and_consuming_revoke() {
     assert!(TSP.contains("@maxValue(1099511627776)"));
     assert!(TSP.contains("@maxValue(60000)"));
 }
+
+#[test]
+fn request_and_tenant_identifiers_reject_ambiguous_spellings() {
+    // These values may reach logs, capability records and tenant lookup paths;
+    // no normalization may silently merge two distinct identities at ingress.
+    let invalid = [
+        " leading", "trailing ", "tenant space", "tenant/name",
+        r"tenant\name", "../tenant", ".hidden", "-initial", "_initial",
+        "tenant\n", "tenant\r", "tenant\tid", "tenant\0id",
+        "ténant", "te\u{043D}ant", "tenant\u{202E}abc", "tenant\u{200B}id",
+        "👤", "",
+    ];
+    for field in ["request_id", "tenant_id"] {
+        for id in invalid {
+            let mut value = intent();
+            value[field] = json!(id);
+            reject(value);
+        }
+    }
+}
+
+#[test]
+fn canonical_identifiers_accept_boundaries_and_match_typespec() {
+    let boundary = format!("T{}", "n".repeat(127));
+    for field in ["request_id", "tenant_id"] {
+        for id in ["0", "R_001", "Tenant-42", boundary.as_str()] {
+            let mut value = intent();
+            value[field] = json!(id);
+            assert_eq!(check(&value).unwrap(), value, "{field}: {id}");
+        }
+        let expected = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}(?![\s\S])";
+        assert_eq!(schema()["properties"][field]["pattern"], json!(expected));
+    }
+    // TypeSpec uses escaped backslashes inside its own string literal.
+    let type_spec_pattern = r#"@pattern("^[A-Za-z0-9][A-Za-z0-9_-]{0,127}(?![\\s\\S])")"#;
+    assert_eq!(TSP.matches(type_spec_pattern).count(), 2,
+        "TypeSpec and the JSON Schema must project the same strict ID grammar");
+}
+
+#[test]
+fn hosted_ci_binds_pr_head_tree_and_contract_files() {
+    const CI: &str = include_str!("../.github/workflows/contract-conformance.yml");
+    assert!(CI.contains("ref: "));
+    assert!(CI.matches("github.event.pull_request.head.sha || github.sha").count() >= 2);
+    assert!(CI.contains("EXPECTED_HEAD: "));
+    assert!(CI.contains("test \"$(git rev-parse HEAD)\" = \"$EXPECTED_HEAD\""));
+    assert!(CI.contains("git rev-parse 'HEAD^{tree}'"));
+    assert!(CI.contains("test ! -L \"$f\""));
+    assert!(CI.contains("git hash-object \"$f\""));
+    assert!(CI.contains("git rev-parse \"HEAD:$f\""));
+    for path in [
+        ".github/workflows/contract-conformance.yml",
+        "Cargo.toml", "Cargo.lock", "src/lib.rs", "tests/rust_contracts.rs",
+        "deployment-intent.schema.json", "deployment-intent.tsp",
+        "deployment-intent.wit", "capability-authority.wit",
+    ] {
+        assert!(CI.contains(path), "unbound contract blob: {path}");
+    }
+    assert!(CI.contains("cargo +1.88.0 test --locked --all-targets"));
+    assert!(CI.contains("tsp compile contracts/v1/deployment-intent.tsp"));
+    assert!(CI.contains("wasm-tools component wit contracts/v1"));
+}

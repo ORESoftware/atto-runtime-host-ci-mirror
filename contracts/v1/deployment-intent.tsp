@@ -6,9 +6,11 @@ model DeploymentIntent {
   version: 1;
   @minLength(1)
   @maxLength(128)
+  @pattern("^[A-Za-z0-9][A-Za-z0-9_-]{0,127}(?![\\s\\S])")
   request_id: string;
   @minLength(1)
   @maxLength(128)
+  @pattern("^[A-Za-z0-9][A-Za-z0-9_-]{0,127}(?![\\s\\S])")
   tenant_id: string;
   backend: Backend;
   @pattern("^sha256:[0-9a-f]{64}(?![\\s\\S])")
