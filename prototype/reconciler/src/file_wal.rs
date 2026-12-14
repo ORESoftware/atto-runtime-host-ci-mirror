@@ -2,7 +2,9 @@
 //! multi-writer safe, or rollback-resistant. Requires a trusted exclusive
 //! directory and an independently authenticated durable tail sequence.
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
+#[cfg(target_os = "linux")]
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use super::journal::{Event, JournalRecord, JournaledReconciler, MAX_JOURNAL_RECORDS};
 use super::{Desired, Intent};
@@ -86,6 +88,36 @@ fn decode(bytes: &[u8]) -> io::Result<JournalRecord> {
     Ok(record)
 }
 
+/// Linux-only bounded read on a *single* opened descriptor. O_NOFOLLOW
+/// closes final-component symlink substitution. The trusted WAL directory
+/// still needs an exclusive, generation-fenced directory capability.
+#[cfg(target_os = "linux")]
+fn read_regular_record(path: &Path) -> io::Result<Vec<u8>> {
+    const O_NOFOLLOW: i32 = 0o400000;
+    const O_NONBLOCK: i32 = 0o4000;
+    let expected = fs::symlink_metadata(path)?;
+    if !expected.is_file() || expected.file_type().is_symlink() ||
+        expected.len() == 0 || expected.len() > MAX_BYTES as u64 ||
+        expected.nlink() != 1 { return Err(bad("invalid WAL file identity")); }
+    let mut opened=OpenOptions::new().read(true)
+        .custom_flags(O_NOFOLLOW | O_NONBLOCK).open(path)?;
+    let before=opened.metadata()?;
+    if !before.is_file() || before.len()!=expected.len() ||
+        before.nlink()!=1 || before.dev()!=expected.dev() ||
+        before.ino()!=expected.ino() {return Err(bad("WAL open race")); }
+    let mut bytes=Vec::with_capacity(before.len() as usize);
+    Read::by_ref(&mut opened).take(MAX_BYTES as u64 + 1).read_to_end(&mut bytes)?;
+    let after=opened.metadata()?;
+    if bytes.len()!=before.len() as usize || after.len()!=before.len() ||
+        after.dev()!=before.dev() || after.ino()!=before.ino() ||
+        after.nlink()!=1 {return Err(bad("WAL mutated during bounded read")); }
+    Ok(bytes)
+}
+#[cfg(not(target_os = "linux"))]
+fn read_regular_record(_path: &Path) -> io::Result<Vec<u8>> {
+    Err(bad("WAL bounded descriptor read unsupported on this OS"))
+}
+
 pub struct FileWal {
     dir: PathBuf,
     tail: u64,
@@ -118,7 +150,7 @@ impl FileWal {
             let metadata = fs::symlink_metadata(&path)?;
             if !metadata.is_file() || metadata.file_type().is_symlink() ||
                metadata.len() > MAX_BYTES as u64 { return Err(bad("invalid WAL file")); }
-            let record = decode(&fs::read(path)?)?;
+            let record = decode(&read_regular_record(&path)?)?;
             if record.sequence != seq { return Err(bad("WAL sequence mismatch")); }
             records.push(record);
         }
@@ -177,6 +209,42 @@ mod tests {
                 request_id: id.into(), expected_revision: 0,
                 desired: Desired::Run { artifact: format!("sha256:{}", "a".repeat(64)) } } }
     }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn direct_descriptor_reader_denies_symlink_hardlink_and_length() {
+        let tmp=Temp::new();
+        let regular=tmp.0.join("record");
+        fs::write(&regular, b"legitimate").unwrap();
+        assert_eq!(read_regular_record(&regular).unwrap(),b"legitimate");
+        let symlink=tmp.0.join("symlink");
+        std::os::unix::fs::symlink(&regular,&symlink).unwrap();
+        assert!(read_regular_record(&symlink).is_err());
+        let hardlink=tmp.0.join("hardlink");
+        fs::hard_link(&regular,&hardlink).unwrap();
+        assert!(read_regular_record(&regular).is_err());
+        assert!(read_regular_record(&hardlink).is_err());
+        fs::remove_file(hardlink).unwrap();
+        fs::write(&regular, vec![b'x';MAX_BYTES+1]).unwrap();
+        assert!(read_regular_record(&regular).is_err());
+        fs::write(&regular, b"").unwrap();
+        assert!(read_regular_record(&regular).is_err());
+    }
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn wal_recovery_rejects_extra_hard_link_to_a_record() {
+        let tmp=Temp::new();
+        let (mut wal,mut state)=FileWal::open(&tmp.0,0).unwrap();
+        state.execute(submit("request1"),|r|wal.append(r)).unwrap();
+        let external=std::env::temp_dir().join(format!(
+            "atto-wal-alias-{}-{}",std::process::id(),COUNTER.fetch_add(1,Ordering::Relaxed)));
+        fs::hard_link(tmp.0.join(name(1)),&external).unwrap();
+        let result=FileWal::open(&tmp.0,1);
+        assert!(result.is_err());
+        fs::remove_file(external).unwrap();
+        assert_eq!(FileWal::open(&tmp.0,1).unwrap().1.sequence(),1);
+    }
+
     #[test] fn fsynced_records_survive_process_restart() {
         let tmp = Temp::new();
         let (mut wal, mut state) = FileWal::open(&tmp.0, 0).unwrap();
