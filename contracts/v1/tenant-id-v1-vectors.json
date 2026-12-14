@@ -1,0 +1,28 @@
+{
+  "contract": "atto.co/tenant-id/v1",
+  "grammar": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}(?![\\s\\S])",
+  "max_utf8_bytes": 128,
+  "normalization": "none",
+  "case_sensitive": true,
+  "accepted": [
+    "A",
+    "0",
+    "Tenant_42",
+    "tenant-",
+    "tenant_",
+    "Zxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ],
+  "rejected": [
+    "",
+    "../tenant",
+    "tenant/name",
+    "tenant\\name",
+    " tenant",
+    "tenant ",
+    "T\n",
+    "ténant",
+    "tenant‮admin",
+    "tenant​admin",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ]
+}

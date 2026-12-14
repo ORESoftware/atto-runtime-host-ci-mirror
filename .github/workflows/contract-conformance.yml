@@ -29,7 +29,10 @@ jobs:
               contracts/v1/deployment-intent.schema.json \
               contracts/v1/deployment-intent.tsp \
               contracts/v1/deployment-intent.wit \
-              contracts/v1/capability-authority.wit; do
+              contracts/v1/capability-authority.wit \
+              contracts/v1/tenant-id-v1-vectors.json \
+              tests/tenant_id_v1_vectors.rs \
+              docs/TENANT_IDS_V1.md; do
             test -f "$f"
             test ! -L "$f"
             test "$(git hash-object "$f")" = "$(git rev-parse "HEAD:$f")"
