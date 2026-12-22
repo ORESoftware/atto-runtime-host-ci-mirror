@@ -1,0 +1,8 @@
+[package]
+name = "cell-oracle"
+version = "0.1.0"
+edition = "2021"
+description = "Independent Rust oracle for the cell policy layer in src/policy.atto over the vendored morph snapshots"
+license = "MIT"
+
+[dependencies]

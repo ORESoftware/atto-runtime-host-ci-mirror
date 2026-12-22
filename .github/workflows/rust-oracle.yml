@@ -1,0 +1,23 @@
+name: Rust snapshot oracle
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  oracle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run the cell oracle test suite
+        working-directory: rust/cell-oracle
+        run: |
+          set -euo pipefail
+          cargo test --locked 2>&1 | tee "$RUNNER_TEMP/cell-oracle.log"
+          grep -q "test result: ok" "$RUNNER_TEMP/cell-oracle.log"
+          echo "CELL_ORACLE_GREEN"
