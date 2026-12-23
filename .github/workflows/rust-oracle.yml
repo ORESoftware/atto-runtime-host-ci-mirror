@@ -1,0 +1,23 @@
+name: Rust oracle
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rust-oracle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build and test automata oracle
+        working-directory: rust/automata-oracle
+        run: |
+          set -euo pipefail
+          cargo test --locked 2>&1 | tee "$RUNNER_TEMP/automata-oracle.log"
+          grep -q "test result: ok" "$RUNNER_TEMP/automata-oracle.log"
+          echo "AUTOMATA_ORACLE_GREEN"

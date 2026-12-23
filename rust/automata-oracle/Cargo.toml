@@ -1,0 +1,8 @@
+[package]
+name = "automata-oracle"
+version = "0.1.0"
+edition = "2021"
+description = "Independent Rust oracle for the ring/life automaton semantics in src/*.atto"
+license = "MIT"
+
+[dependencies]
