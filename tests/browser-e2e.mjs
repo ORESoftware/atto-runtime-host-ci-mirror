@@ -1,102 +1,64 @@
-/** Chromium end-to-end tests using real browser controls and actual WebAssembly.
- * No Playwright package needed; only Node 22 and a Chromium executable.
- */
+// Actual Chromium + web workers + Rust-compiled compiler + guest Wasm.
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import { spawn } from 'node:child_process';
-import { readFile, readdir, mkdtemp, rm, stat } from 'node:fs/promises';
-import { join, resolve, sep, extname } from 'node:path';
-import { tmpdir } from 'node:os';
-
-const root = process.env.ATTO_STATIC_ROOT ? resolve(process.env.ATTO_STATIC_ROOT) : resolve(new URL('..', import.meta.url).pathname);
-const mime = { '.html':'text/html', '.css':'text/css', '.js':'text/javascript', '.wasm':'application/wasm', '.md':'text/plain' };
-const requests = [];
-const server = createServer(async (req, res) => {
-  requests.push({method:req.method, url:req.url});
-  try {
-    const parsed = new URL(req.url, 'http://localhost');
-    let name = decodeURIComponent(parsed.pathname);
-    if (!name.startsWith('/play/')) throw new Error('outside playground');
-    name = name.slice('/play/'.length) || 'index.html';
-    const file = resolve(root, name);
-    if (!file.startsWith(root + sep) || !(await stat(file)).isFile()) throw new Error('non-file');
-    res.writeHead(200, {'Content-Type':mime[extname(file)]||'application/octet-stream','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});
-    res.end(await readFile(file));
-  } catch {res.writeHead(404);res.end('Not found');}
+import {createServer} from 'node:http';
+import {spawn} from 'node:child_process';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+const root=new URL('.',import.meta.url), tmp=await mkdtemp(join(tmpdir(),'atto-rust-browser-'));
+const requests=[];
+const files=new Map([
+  ['/index.html',[new URL('./browser/index.html',import.meta.url),'text/html; charset=utf-8']],
+  ['/worker.mjs',[new URL('./browser/worker.mjs',import.meta.url),'text/javascript; charset=utf-8']],
+  ['/atto_compiler.wasm',[new URL('../target/wasm32-unknown-unknown/release/atto_compiler.wasm',import.meta.url),'application/wasm']],
+]);
+const server=createServer(async(req,res)=>{
+  requests.push({method:req.method,path:req.url});
+  const entry=files.get(req.url||'');
+  if(req.method!=='GET'||!entry){res.writeHead(404);res.end('Not found');return}
+  try{const body=await readFile(entry[0]);res.writeHead(200,{'content-type':entry[1],'x-content-type-options':'nosniff','cache-control':'no-store'});res.end(body)}
+  catch{res.writeHead(404);res.end('missing')}
 });
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function poll(fn, label, attempts=160) {
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn,label){
   let last;
-  for (let i=0;i<attempts;i++) {
-    try {const result=await fn(); if(result) return result; last=result;}
-    catch(e) {last=e.message;}
-    await sleep(80);
+  for(let i=0;i<400;i++){
+    try{const value=await fn();if(value)return value;last=value}catch(e){last=e.message}
+    await sleep(100);
   }
-  throw new Error(label+' timed out: '+JSON.stringify(last));
+  throw new Error(label+' timed out: '+last);
 }
-async function deadline(promise, ms) {
-  let timer;
-  try {return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('CDP deadline exceeded')),ms);})]);}
-  finally {clearTimeout(timer);}
-}
-const profile=await mkdtemp(join(tmpdir(),'atto-e2e-profile-'));
-const downloads=await mkdtemp(join(tmpdir(),'atto-e2e-download-'));
-let chrome, socket, listening=false;
-let passed=0;
-function ok(label) {passed++;console.log('PASS E2E '+passed+': '+label);}
-try {
+let chrome,ws;
+try{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  listening=true;
-  const base='http://127.0.0.1:'+server.address().port+'/play/';
-  chrome=spawn(process.env.CHROME_BIN||'chromium',[
-    '--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu',
-    '--disable-background-networking','--no-first-run','--no-proxy-server',
-    '--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'
-  ],{stdio:['ignore','ignore','pipe']});
-  let chromeErrors='';
-  chrome.stderr.on('data',chunk=>{chromeErrors=(chromeErrors+chunk.toString()).slice(-4000);});
-  chrome.on('error',error=>{chromeErrors+=error.message;});
-  const port=await poll(async()=>{
-    if(chrome.exitCode!==null)throw new Error(chromeErrors);
-    try {const n=Number((await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);return n>0?n:null;}
-    catch{return null;}
-  },'Chromium debug port',250);
-  const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
-  const page=pages.find(item=>item.type==='page'&&item.webSocketDebuggerUrl);
-  assert.ok(page,'Chromium page target missing');
-  socket=new WebSocket(page.webSocketDebuggerUrl);
-  await deadline(new Promise((resolve,reject)=>{socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true});}),5000);
+  const browser=process.env.CHROME_BIN||'/usr/bin/google-chrome';
+  chrome=spawn(browser,['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-proxy-server','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+tmp,'about:blank'],{stdio:['ignore','ignore','pipe']});
+  let stderr='';chrome.stderr.on('data',x=>stderr=(stderr+x.toString()).slice(-2000));
+  const port=await until(async()=>{
+    if(chrome.exitCode!==null)throw new Error('Chrome exited: '+stderr);
+    try{const value=Number((await readFile(join(tmp,'DevToolsActivePort'),'utf8')).split('\n')[0]);return value>0?value:null}catch{return null}
+  },'chromium port');
+  const targets=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+  const page=targets.find(x=>x.type==='page'&&x.webSocketDebuggerUrl);
+  assert.ok(page,'page target exists');
+  ws=new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true})});
   let id=0;const pending=new Map();
-  socket.addEventListener('message',event=>{
-    const message=JSON.parse(event.data);
-    if(!pending.has(message.id))return;
-    const pair=pending.get(message.id);pending.delete(message.id);
-    if(message.error)pair.reject(new Error(message.error.message));else pair.resolve(message.result);
+  ws.addEventListener('message',event=>{
+    const msg=JSON.parse(event.data);if(!pending.has(msg.id))return;
+    const {resolve,reject}=pending.get(msg.id);pending.delete(msg.id);
+    if(msg.error)reject(new Error(msg.error.message));else resolve(msg.result);
   });
-  function cdp(method,params={}) {
-    return deadline(new Promise((resolve,reject)=>{
+  function command(method,params={}){
+    return new Promise((resolve,reject)=>{
       const next=++id;pending.set(next,{resolve,reject});
-      socket.send(JSON.stringify({id:next,method,params}));
-    }),6000);
+      ws.send(JSON.stringify({id:next,method,params}));
+    });
   }
-  async function js(expression) {
-    const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
-    if(r.exceptionDetails)throw new Error(r.exceptionDetails.text);
-    return r.result?.value;
-  }
-  const snapshot="(()=>{const q=x=>document.querySelector(x);return {loaded:!!q('#source'),source:q('#source')?.value,kind:q('#summary')?.dataset.kind,output:q('#output')?.textContent,diagnostics:q('#diagnostics')?.textContent,bytes:q('#bytes')?.textContent,downloadDisabled:q('#download')?.disabled,runDisabled:q('#run')?.disabled,stopDisabled:q('#stop')?.disabled,hash:location.hash,injected:window.__attoInjected===true};})()";
-  const view=()=>js(snapshot);
-  async function navigate(url) {
-    const result=await cdp('Page.navigate',{url});
-    assert.ok(!result.errorText,'Navigation failed: '+result.errorText);
-    return poll(async()=>{const s=await view();return s?.loaded&&s.source?.includes('fnc main')?s:null;},'DOM navigation');
-  }
-  const click=id=>js("document.querySelector("+JSON.stringify('#'+id)+").click()");
-  const source=text=>js("(()=>{const e=document.querySelector('#source');e.value="+JSON.stringify(text)+";e.dispatchEvent(new Event('input',{bubbles:true}));})()");
-  // examples are fetched .atto files, so wait for the editor to be replaced
-  const example=async name=>{
-    await js("(()=>{const e=document.querySelector('#example');e.value="+JSON.stringify(name)+";e.dispatchEvent(new Event('change',{bubbles:true}));})()");
-    await poll(async()=>(await view())?.output?.includes('Source changed'),'example '+name+' loaded');
+  const evaluate=async code=>{
+    const result=await command('Runtime.evaluate',{expression:code,returnByValue:true,awaitPromise:true});
+    if(result.exceptionDetails)throw new Error(result.exceptionDetails.text);
+    return result.result?.value;
   };
   async function run(kind,expected) {
     await click('run');
@@ -374,6 +336,55 @@ pub fnc main(): int {
   assert.match(s.output,/^20\n42\nmain\(\) → 42/);
   assert.match(s.output,/1 actor in dedicated Web Workers/);
   ok('structured child task executes inside actor-owned Worker; no supervisor guest task execution');
+
+  // Real Chromium/JSPI contention: 48 immediate awaits are mandatory
+  // suspension points while this actor's mailbox remains non-reentrant.
+  const cooperativeBurst = `define actor Bursty as
+    let int count = 0;
+    suspends receive(ActorMail<int> mail): void {
+      await 42;
+      self.count = self.count + 1;
+      stdio.println(mail.sequence * 1000 + self.count);
+      return;
+    }
+  end
+  define actor Peer as
+    receive(ActorMail<int> mail): void {
+      stdio.println(900);
+      return;
+    }
+  end
+  pub fnc main(): int {
+    val burst = spawn Bursty();
+    val peer = spawn Peer();
+    for (let i = 0; i < 48; i++) {
+      burst.send(1);
+    }
+    peer.send(1);
+    return 42;
+  }`;
+  await source(cooperativeBurst);
+  s = await run('success','main() → 42');
+  const burstLines=s.output.split('\nmain()')[0].trim().split('\n').map(Number);
+  const cleanBurst=burstLines.filter(x=>x!==900);
+  assert.ok(burstLines.includes(900),'sibling actor completes under burst contention');
+  assert.deepEqual(cleanBurst,Array.from({length:48},(_,i)=>i*1000+i+1),
+    '48 suspended mailboxes must resume in FIFO order without duplication or loss');
+  assert.match(s.output,/2 actors in dedicated Web Workers/);
+  ok('real Chromium: 48 immediate awaits preserve actor FIFO and sibling progress');
+
+  // Real Worker / real JSPI: restart a suspended actor while a sibling
+  // retains a separate Worker. Stale stdout from terminated incarnations
+  // must not be accepted into the new actor generation.
+  const browserRestart=await js("(async()=>{\n  const [{createCompiler},{createActorHost},{actorNames}] = await Promise.all([\n    import('./src/compiler.js'),\n    import('./src/actor-host.js'),\n    import('./src/guest.js'),\n  ]);\n  const response=await fetch('./public/atto_compiler.wasm',{cache:'no-store'});\n  if(!response.ok) throw Error('compiler binary unavailable');\n  const compiler=await createCompiler(new Uint8Array(await response.arrayBuffer()));\n  const result=compiler.compile(\"define actor Survivor as\\n  suspends receive(ActorMail<int> mail): void {\\n    await rt.sleep(500);\\n    stdio.println(mail.value);\\n    return;\\n  }\\nend\\npub fnc main(): int { return 0; }\");\n  if(!result.ok) throw Error('actor compiler failed: '+JSON.stringify(result.diagnostics));\n  const module=await WebAssembly.compile(result.wasm);\n  const out={text:'',truncated:false};\n  const host=createActorHost({\n    wasm:result.wasm,\n    names:actorNames(module),\n    out,\n    workerUrl:new URL('./src/actor-worker.js',location.href),\n  });\n  try {\n    const ref=host.spawn(0),sibling=host.spawn(0);\n    let epoch=0;\n    for(let i=0;i<8;i++) {\n      host.send(ref,BigInt(10000+i));\n      await new Promise(resolve=>setTimeout(resolve,55));\n      if(host.restart(ref)!==ref) throw Error('ActorRef changed after restart');\n      epoch++;\n    }\n    host.send(ref,42n);\n    host.send(sibling,99n);\n    const fault=await host.drain();\n    return {fault,stdout:out.text,count:host.count,epochs:epoch,truncated:out.truncated};\n  } finally {host.close();}\n})()");
+  assert.equal(browserRestart.fault,null,'real Worker restart must complete without stale fault');
+  assert.equal(browserRestart.epochs,8);
+  assert.equal(browserRestart.count,2);
+  assert.equal(browserRestart.truncated,false);
+  assert.deepEqual(browserRestart.stdout.trim().split('\n').sort(),['42','99'],
+    'only newest actor and healthy sibling may produce output after restart');
+  ok('real Chromium: eight suspended actor restart epochs fence stale stdout and preserve sibling');
+
 
   const staleHandler = `define actor Long as
   suspends receive(ActorMail<int> mail): void {
