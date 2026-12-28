@@ -11,8 +11,19 @@ fn inspect(path: &Path) {
                 inspect(&item);
             }
         } else {
-            assert_ne!(item.extension().and_then(|e| e.to_str()), Some("py"),
-                "unexpected forbidden script: {}",item.display());
+            // The stdlib-only reference oracle (contracts/reference.py and its
+            // unittest mirror) is the sanctioned exception: it is exercised by
+            // reference-contracts.yml, never by the Rust conformance workflow.
+            let sanctioned_oracle = matches!(
+                item.file_name().and_then(|n| n.to_str()),
+                Some("reference.py") | Some("test_reference.py")
+            );
+            assert!(
+                sanctioned_oracle
+                    || item.extension().and_then(|e| e.to_str()) != Some("py"),
+                "unexpected forbidden script: {}",
+                item.display()
+            );
         }
     }
 }
