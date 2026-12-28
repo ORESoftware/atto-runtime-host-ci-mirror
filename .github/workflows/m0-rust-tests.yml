@@ -1,0 +1,59 @@
+name: M0 Rust library tests (not hosted service certification)
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rust-library:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact proposed source commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Bind source commit and tree
+        env:
+          SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$SOURCE_HEAD"
+          echo "source_head=$SOURCE_HEAD"
+          git rev-parse 'HEAD^{tree}'
+      - name: Verify private canonical guard source blobs
+        run: |
+          set -euo pipefail
+          test "$(git hash-object vendor/atto-borrow-checker/src/actor_state_guard_v1.rs)" = 1ffdf908baabe50993297073c2161662625a5954
+          test "$(git hash-object vendor/atto-borrow-checker/src/actor_state_runtime_v1.rs)" = 8482c95dc727b68e75ccb73a2137dac2dfb0c6da
+      - name: Record installed Rust toolchain
+        run: |
+          set -euo pipefail
+          rustc --version --verbose
+          cargo --version
+      - name: Enforce Rust-first test and CI scripts
+        run: |
+          set -euo pipefail
+          rustc --edition=2021 --test tools/rust_first_guard.rs -o /tmp/rust_policy_tests
+          /tmp/rust_policy_tests
+          rustc --edition=2021 tools/rust_first_guard.rs -o /tmp/rust_policy
+          /tmp/rust_policy .
+      - name: Execute Rust library unit tests
+        run: |
+          set -euo pipefail
+          cargo test --all-targets --verbose
+      - name: Execute optimized Rust library tests
+        run: |
+          set -euo pipefail
+          cargo test --all-targets --release --verbose
+      - name: Confirm checked-out commit unchanged
+        env:
+          SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_HEAD"
+          echo "M0_RUST_LIBRARY_TESTS_EXECUTED=$SOURCE_HEAD"
