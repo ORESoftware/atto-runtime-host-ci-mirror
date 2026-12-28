@@ -1,0 +1,51 @@
+name: Contract conformance
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  schema-and-projection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Prove exact PR-head source tree and contract blob identity
+        shell: bash
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          for f in .github/workflows/contract-conformance.yml \
+              Cargo.toml Cargo.lock src/lib.rs tests/rust_contracts.rs \
+              contracts/v1/deployment-intent.schema.json \
+              contracts/v1/deployment-intent.tsp \
+              contracts/v1/deployment-intent.wit \
+              contracts/v1/capability-authority.wit \
+              contracts/v1/tenant-id-v1-vectors.json \
+              tests/tenant_id_v1_vectors.rs \
+              docs/TENANT_IDS_V1.md; do
+            test -f "$f"
+            test ! -L "$f"
+            test "$(git hash-object "$f")" = "$(git rev-parse "HEAD:$f")"
+            git rev-parse "HEAD:$f"
+          done
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - run: cargo +1.88.0 test --locked --all-targets --verbose
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ./node_modules/.bin/tsp compile contracts/v1/deployment-intent.tsp --no-emit
+      - run: ./node_modules/.bin/tsp compile contracts/v1/connection-gateway-intent.tsp --no-emit
+      - run: cargo install --locked --version 1.262.0 wasm-tools
+      - run: wasm-tools component wit contracts/v1/deployment-intent.wit --json > /dev/null
+      - run: wasm-tools component wit contracts/v1/connection-gateway-intent.wit --json > /dev/null

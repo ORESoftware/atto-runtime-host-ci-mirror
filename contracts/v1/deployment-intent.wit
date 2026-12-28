@@ -1,0 +1,22 @@
+package atto:cloud-contracts@1.0.0;
+
+interface deployment-host {
+  enum backend { java, llvm, wasm, forge, net }
+  enum launch-error { unauthorized, quota-exceeded, invalid-artifact, unsupported-backend }
+
+  record deployment-intent {
+    version: u32,
+    request-id: string,
+    tenant-id: string,
+    backend: backend,
+    artifact-digest: string,
+    memory-bytes: u64,
+    cpu-millis: u32,
+  }
+
+  prepare: func(intent: deployment-intent) -> result<string, launch-error>;
+}
+
+world deployment-component {
+  import deployment-host;
+}
