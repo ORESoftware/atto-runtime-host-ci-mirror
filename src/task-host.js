@@ -38,6 +38,7 @@ export function createAsyncTaskHost(module, { maxTasks = MAX_TASKS, maxYields = 
   let closed = false;
   let next = 1;
   let cooperativeYields = 0;
+  let reservedYields = 0; // pending JSPI turns count against the quota immediately
   let handlerActive = false;
   let scopeGeneration = 1;
   if (!Number.isInteger(maxYields) || maxYields < 1 || maxYields > 65536) throw Error('E_ASYNC: invalid yield quota');
