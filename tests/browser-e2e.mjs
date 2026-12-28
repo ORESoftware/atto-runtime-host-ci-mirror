@@ -1,102 +1,64 @@
-/** Chromium end-to-end tests using real browser controls and actual WebAssembly.
- * No Playwright package needed; only Node 22 and a Chromium executable.
- */
+// Actual Chromium + web workers + Rust-compiled compiler + guest Wasm.
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import { spawn } from 'node:child_process';
-import { readFile, readdir, mkdtemp, rm, stat } from 'node:fs/promises';
-import { join, resolve, sep, extname } from 'node:path';
-import { tmpdir } from 'node:os';
-
-const root = process.env.ATTO_STATIC_ROOT ? resolve(process.env.ATTO_STATIC_ROOT) : resolve(new URL('..', import.meta.url).pathname);
-const mime = { '.html':'text/html', '.css':'text/css', '.js':'text/javascript', '.wasm':'application/wasm', '.md':'text/plain' };
-const requests = [];
-const server = createServer(async (req, res) => {
-  requests.push({method:req.method, url:req.url});
-  try {
-    const parsed = new URL(req.url, 'http://localhost');
-    let name = decodeURIComponent(parsed.pathname);
-    if (!name.startsWith('/play/')) throw new Error('outside playground');
-    name = name.slice('/play/'.length) || 'index.html';
-    const file = resolve(root, name);
-    if (!file.startsWith(root + sep) || !(await stat(file)).isFile()) throw new Error('non-file');
-    res.writeHead(200, {'Content-Type':mime[extname(file)]||'application/octet-stream','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});
-    res.end(await readFile(file));
-  } catch {res.writeHead(404);res.end('Not found');}
+import {createServer} from 'node:http';
+import {spawn} from 'node:child_process';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+const root=new URL('.',import.meta.url), tmp=await mkdtemp(join(tmpdir(),'atto-rust-browser-'));
+const requests=[];
+const files=new Map([
+  ['/index.html',[new URL('./browser/index.html',import.meta.url),'text/html; charset=utf-8']],
+  ['/worker.mjs',[new URL('./browser/worker.mjs',import.meta.url),'text/javascript; charset=utf-8']],
+  ['/atto_compiler.wasm',[new URL('../target/wasm32-unknown-unknown/release/atto_compiler.wasm',import.meta.url),'application/wasm']],
+]);
+const server=createServer(async(req,res)=>{
+  requests.push({method:req.method,path:req.url});
+  const entry=files.get(req.url||'');
+  if(req.method!=='GET'||!entry){res.writeHead(404);res.end('Not found');return}
+  try{const body=await readFile(entry[0]);res.writeHead(200,{'content-type':entry[1],'x-content-type-options':'nosniff','cache-control':'no-store'});res.end(body)}
+  catch{res.writeHead(404);res.end('missing')}
 });
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function poll(fn, label, attempts=160) {
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn,label){
   let last;
-  for (let i=0;i<attempts;i++) {
-    try {const result=await fn(); if(result) return result; last=result;}
-    catch(e) {last=e.message;}
-    await sleep(80);
+  for(let i=0;i<400;i++){
+    try{const value=await fn();if(value)return value;last=value}catch(e){last=e.message}
+    await sleep(100);
   }
-  throw new Error(label+' timed out: '+JSON.stringify(last));
+  throw new Error(label+' timed out: '+last);
 }
-async function deadline(promise, ms) {
-  let timer;
-  try {return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('CDP deadline exceeded')),ms);})]);}
-  finally {clearTimeout(timer);}
-}
-const profile=await mkdtemp(join(tmpdir(),'atto-e2e-profile-'));
-const downloads=await mkdtemp(join(tmpdir(),'atto-e2e-download-'));
-let chrome, socket, listening=false;
-let passed=0;
-function ok(label) {passed++;console.log('PASS E2E '+passed+': '+label);}
-try {
+let chrome,ws;
+try{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  listening=true;
-  const base='http://127.0.0.1:'+server.address().port+'/play/';
-  chrome=spawn(process.env.CHROME_BIN||'chromium',[
-    '--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu',
-    '--disable-background-networking','--no-first-run','--no-proxy-server',
-    '--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'
-  ],{stdio:['ignore','ignore','pipe']});
-  let chromeErrors='';
-  chrome.stderr.on('data',chunk=>{chromeErrors=(chromeErrors+chunk.toString()).slice(-4000);});
-  chrome.on('error',error=>{chromeErrors+=error.message;});
-  const port=await poll(async()=>{
-    if(chrome.exitCode!==null)throw new Error(chromeErrors);
-    try {const n=Number((await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);return n>0?n:null;}
-    catch{return null;}
-  },'Chromium debug port',250);
-  const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
-  const page=pages.find(item=>item.type==='page'&&item.webSocketDebuggerUrl);
-  assert.ok(page,'Chromium page target missing');
-  socket=new WebSocket(page.webSocketDebuggerUrl);
-  await deadline(new Promise((resolve,reject)=>{socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true});}),5000);
+  const browser=process.env.CHROME_BIN||'/usr/bin/google-chrome';
+  chrome=spawn(browser,['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-proxy-server','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+tmp,'about:blank'],{stdio:['ignore','ignore','pipe']});
+  let stderr='';chrome.stderr.on('data',x=>stderr=(stderr+x.toString()).slice(-2000));
+  const port=await until(async()=>{
+    if(chrome.exitCode!==null)throw new Error('Chrome exited: '+stderr);
+    try{const value=Number((await readFile(join(tmp,'DevToolsActivePort'),'utf8')).split('\n')[0]);return value>0?value:null}catch{return null}
+  },'chromium port');
+  const targets=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+  const page=targets.find(x=>x.type==='page'&&x.webSocketDebuggerUrl);
+  assert.ok(page,'page target exists');
+  ws=new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true})});
   let id=0;const pending=new Map();
-  socket.addEventListener('message',event=>{
-    const message=JSON.parse(event.data);
-    if(!pending.has(message.id))return;
-    const pair=pending.get(message.id);pending.delete(message.id);
-    if(message.error)pair.reject(new Error(message.error.message));else pair.resolve(message.result);
+  ws.addEventListener('message',event=>{
+    const msg=JSON.parse(event.data);if(!pending.has(msg.id))return;
+    const {resolve,reject}=pending.get(msg.id);pending.delete(msg.id);
+    if(msg.error)reject(new Error(msg.error.message));else resolve(msg.result);
   });
-  function cdp(method,params={}) {
-    return deadline(new Promise((resolve,reject)=>{
+  function command(method,params={}){
+    return new Promise((resolve,reject)=>{
       const next=++id;pending.set(next,{resolve,reject});
-      socket.send(JSON.stringify({id:next,method,params}));
-    }),6000);
+      ws.send(JSON.stringify({id:next,method,params}));
+    });
   }
-  async function js(expression) {
-    const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
-    if(r.exceptionDetails)throw new Error(r.exceptionDetails.text);
-    return r.result?.value;
-  }
-  const snapshot="(()=>{const q=x=>document.querySelector(x);return {loaded:!!q('#source'),source:q('#source')?.value,kind:q('#summary')?.dataset.kind,output:q('#output')?.textContent,diagnostics:q('#diagnostics')?.textContent,bytes:q('#bytes')?.textContent,downloadDisabled:q('#download')?.disabled,runDisabled:q('#run')?.disabled,stopDisabled:q('#stop')?.disabled,hash:location.hash,injected:window.__attoInjected===true};})()";
-  const view=()=>js(snapshot);
-  async function navigate(url) {
-    const result=await cdp('Page.navigate',{url});
-    assert.ok(!result.errorText,'Navigation failed: '+result.errorText);
-    return poll(async()=>{const s=await view();return s?.loaded&&s.source?.includes('fnc main')?s:null;},'DOM navigation');
-  }
-  const click=id=>js("document.querySelector("+JSON.stringify('#'+id)+").click()");
-  const source=text=>js("(()=>{const e=document.querySelector('#source');e.value="+JSON.stringify(text)+";e.dispatchEvent(new Event('input',{bubbles:true}));})()");
-  // examples are fetched .atto files, so wait for the editor to be replaced
-  const example=async name=>{
-    await js("(()=>{const e=document.querySelector('#example');e.value="+JSON.stringify(name)+";e.dispatchEvent(new Event('change',{bubbles:true}));})()");
-    await poll(async()=>(await view())?.output?.includes('Source changed'),'example '+name+' loaded');
+  const evaluate=async code=>{
+    const result=await command('Runtime.evaluate',{expression:code,returnByValue:true,awaitPromise:true});
+    if(result.exceptionDetails)throw new Error(result.exceptionDetails.text);
+    return result.result?.value;
   };
   async function run(kind,expected) {
     await click('run');
