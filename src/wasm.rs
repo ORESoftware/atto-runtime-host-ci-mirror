@@ -78,6 +78,7 @@ fn vt(t: Type) -> Option<u8> {
         Type::Void => None,
         Type::Float => Some(F64),
         Type::Str => Some(I64),
+        Type::FutureInt => Some(I32),
         Type::Class(_) | Type::Enum(_) | Type::ActorRef(_) => Some(I32),
         Type::Named(_) | Type::NamedRef(_) => unreachable!("types are resolved by the checker"),
     }
@@ -335,26 +336,8 @@ impl Emit<'_> {
                 self.op(0x45);
             }
             TExpr::Bin(op, a, b) => {
-                // Only the new && and || are short-circuiting; legacy
-                // condition comma/pipe and ^^ remain eager, in source order.
-                if matches!(op, BinOp::LogicAnd | BinOp::LogicOr) {
-                    self.expr(a);
-                    self.open(0x04, I32, Frame::Other); // if (result i32)
-                    if *op == BinOp::LogicAnd {
-                        self.expr(b);
-                    } else {
-                        self.i32c(1);
-                    }
-                    self.op(0x05); // else
-                    if *op == BinOp::LogicAnd {
-                        // NEGATIVE MUTATION: deliberately evaluate skipped RHS.
-                        self.expr(b);
-                    } else {
-                        self.expr(b);
-                    }
-                    self.close();
-                    return;
-                }
+                // Canonical AttoLang conditions are eager: both operands
+                // execute in source order even when the left decides truth.
                 self.expr(a);
                 self.expr(b);
                 let int = a.ty == Type::Int;
@@ -370,7 +353,7 @@ impl Emit<'_> {
                         BinOp::Gt => 0x64,
                         BinOp::Le => 0x65,
                         BinOp::Ge => 0x66,
-                        BinOp::And | BinOp::Or | BinOp::LogicAnd | BinOp::LogicOr | BinOp::LogicXor => unreachable!("logical operators require bool"),
+                        BinOp::And | BinOp::Or => unreachable!("conditions are bool"),
                     });
                     return;
                 }
@@ -378,10 +361,8 @@ impl Emit<'_> {
                     BinOp::Add => self.call(self.l.helper(H_ADD)),
                     BinOp::Sub => self.call(self.l.helper(H_SUB)),
                     BinOp::Mul => self.call(self.l.helper(H_MUL)),
-                    BinOp::And => self.op(0x71), // legacy eager i32.and
-                    BinOp::Or => self.op(0x72),  // legacy eager i32.or
-                    BinOp::LogicXor => self.op(0x73), // i32.xor, eager
-                    BinOp::LogicAnd | BinOp::LogicOr => unreachable!("short circuit emitted above"),
+                    BinOp::And => self.op(0x71), // i32.and
+                    BinOp::Or => self.op(0x72),  // i32.or
                     BinOp::Lt => self.op(0x53),
                     BinOp::Le => self.op(0x57),
                     BinOp::Gt => self.op(0x55),
@@ -399,6 +380,12 @@ impl Emit<'_> {
                 self.expr(b);
                 self.close();
             }
+            TExpr::SleepMs(ms) => {self.expr(ms);self.call(self.l.import(Import::SleepMs));}
+            TExpr::Barrier(count) => {self.expr(count);self.call(self.l.import(Import::Barrier));}
+            TExpr::TaskStart(idx) => {self.i32c(*idx as i32);self.call(self.l.import(Import::TaskStart));}
+            TExpr::TaskAwait(handle) => {self.expr(handle);self.call(self.l.import(Import::TaskAwait));}
+            // Value stays on the Wasm stack over the void JSPI host call.
+            TExpr::AwaitYield(value) => {self.expr(value);self.call(self.l.import(Import::Cooperate));}
             TExpr::Call(f, args) => {
                 for a in args {
                     self.expr(a);
@@ -830,6 +817,11 @@ pub fn emit(p: &TProgram) -> Vec<u8> {
             Import::PrintF64 => Sig(vec![F64], vec![]),
             Import::ActorSpawn => Sig(vec![I32], vec![I32]),
             Import::ActorSend => Sig(vec![I32, I64], vec![]),
+            Import::SleepMs => Sig(vec![I64], vec![I64]),
+            Import::Barrier => Sig(vec![I64], vec![I64]),
+            Import::TaskStart => Sig(vec![I32], vec![I32]),
+            Import::TaskAwait => Sig(vec![I32], vec![I64]),
+            Import::Cooperate => Sig(vec![], vec![]),
         };
         name(&mut import_sec, "atto");
         name(&mut import_sec, imp.name());
@@ -916,6 +908,27 @@ pub fn emit(p: &TProgram) -> Vec<u8> {
         bodies.push(c);
     }
 
+    // Only compiler-generated, zero-capture task bodies are dispatchable.
+    // The exposed entrypoint has a strict allowlist, not a dynamic table.
+    let has_tasks = !p.tasks.is_empty();
+    let task_invoke_idx = layout.func(p.funcs.len() as u32 + if has_actors {2} else {0});
+    if has_tasks {
+        func_types.push(types.idx(Sig(vec![I32], vec![I64])));
+        let mut e = Emit {l: &layout, code: vec![0], frames: Vec::new(), void_main: false};
+        for task in &p.tasks {
+            e.op(0x20); e.op(0);
+            e.i32c(*task as i32);
+            e.op(0x46); // i32.eq
+            e.open(0x04, 0x40, Frame::Other);
+            e.call(layout.func(*task));
+            e.op(0x0F); // return task body's i64 result
+            e.close();
+        }
+        e.op(0x00); // unknown task function index is a trap
+        e.op(0x0B);
+        bodies.push(e.code);
+    }
+
     let mut out = vec![0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00];
 
     let mut type_sec = Vec::new();
@@ -966,7 +979,7 @@ pub fn emit(p: &TProgram) -> Vec<u8> {
     section(&mut out, 6, gsec);
 
     let mut exp = Vec::new();
-    uleb(&mut exp, 2 + u64::from(has_memory) + if has_actors { 2 } else { 0 });
+    uleb(&mut exp, 2 + u64::from(has_memory) + if has_actors { 2 } else { 0 } + u64::from(has_tasks));
     name(&mut exp, "main");
     exp.push(0x00);
     uleb(&mut exp, layout.func(p.main) as u64);
@@ -985,6 +998,11 @@ pub fn emit(p: &TProgram) -> Vec<u8> {
         name(&mut exp, "actor_receive");
         exp.push(0x00);
         uleb(&mut exp, actor_init_idx as u64 + 1);
+    }
+    if has_tasks {
+        name(&mut exp, "task_invoke");
+        exp.push(0x00);
+        uleb(&mut exp, task_invoke_idx as u64);
     }
     section(&mut out, 7, exp);
 
@@ -1028,6 +1046,7 @@ pub fn emit(p: &TProgram) -> Vec<u8> {
         .chain(helper_names.into_iter().map(String::from))
         .chain(p.funcs.iter().map(|f| f.name.clone()))
         .collect();
+    if has_tasks { all.push("atto.task_invoke".into()); }
     if has_actors {
         all.push("atto.actor_init".into());
         all.push("atto.actor_receive".into());
@@ -1053,6 +1072,14 @@ pub fn emit(p: &TProgram) -> Vec<u8> {
             name(&mut a, &actor.name);
         }
         section(&mut out, 0, a);
+    }
+    // Deliberately versioned and opt-in: the public guest.v2 contract
+    // remains unchanged for programs without actual async imports.
+    if p.imports.iter().any(|i| matches!(i, Import::SleepMs | Import::Barrier | Import::TaskStart | Import::TaskAwait | Import::Cooperate)) {
+        let mut marker = Vec::new();
+        name(&mut marker, "atto.async");
+        marker.push(2); // JSPI + mandatory cooperative yield; old v1 guests must fail closed
+        section(&mut out, 0, marker);
     }
     out
 }
