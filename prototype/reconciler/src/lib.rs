@@ -83,7 +83,30 @@ pub struct Reconciler {
     deployments: BTreeMap<(String, String), Deployment>,
     requests: BTreeMap<(String, String), (Intent, u64)>,
 }
+/// Public ingress authority for the authenticated tenant/deployment request.
+/// Production must call the canonical signed-token verifier inside this
+/// synchronous callback. A plain tenant string or unaudited adapter is not
+/// authentication and must never be accepted as public authority.
+pub trait TenantSubmissionAuthority {
+    fn authorize_and_apply<T>(
+        &self, credential: &[u8], tenant: &str, now_epoch_s: u64,
+        operation: impl FnOnce() -> T,
+    ) -> Result<T, Error>;
+}
+
 impl Reconciler {
+    /// Authenticates the exact tenant from the intent before any revision
+    /// advance or idempotency-slot allocation. Callers must supply a trusted
+    /// authority; `submit` itself remains for journal/internal test use.
+    pub fn submit_authenticated(
+        &mut self, credential: &[u8], authority: &impl TenantSubmissionAuthority,
+        now_epoch_s: u64, intent: Intent,
+    ) -> Result<u64, Error> {
+        let tenant = intent.tenant_id.clone();
+        authority.authorize_and_apply(credential, &tenant, now_epoch_s, ||
+            self.submit(&tenant, intent))?
+    }
+
     pub fn deployment(&self, tenant: &str, id: &str) -> Option<&Deployment> {
         self.deployments.get(&(tenant.to_string(), id.to_string()))
     }
